@@ -264,15 +264,17 @@
     return app && app.data && Array.isArray(app.data.canciones) ? app.data.canciones.filter(c => c && !c.borrada && Array.isArray(c.partes) && c.partes.some(p => p && p.prog)) : [];
   }
   function selectorNivel(alCambiar) {
-    return el('div', { className: 'parte' }, el('h3', {}, 'Nivel'),
-      el('div', { className: 'tg', rol: 'group', 'aria-label': 'Nivel' }, ...NIVELES.map(x => el('button', {
-        type: 'button', 'data-nivel': String(x.n), 'aria-pressed': String(nivel === x.n),
-        onclick: () => { nivel = x.n; guardar(nivel); alCambiar(); const b = caja.querySelector(`[data-nivel="${x.n}"]`); if (b) b.focus({ preventScroll: true }); }
-      }, String(x.n)))),
+    return el('div', { className: 'parte rr-nivel' },
+      el('div', { className: 'rr-nivel-fila' }, el('h3', {}, 'Nivel'),
+        el('div', { className: 'tg rr-seg', rol: 'group', 'aria-label': 'Nivel' }, ...NIVELES.map(x => el('button', {
+          type: 'button', 'data-nivel': String(x.n), 'aria-pressed': String(nivel === x.n),
+          onclick: () => { nivel = x.n; guardar(nivel); alCambiar(); const b = caja.querySelector(`[data-nivel="${x.n}"]`); if (b) b.focus({ preventScroll: true }); }
+        }, String(x.n))))),
       el('p', { className: 'a', id: 'rr-nivel-texto' }, `${NIVELES[nivel - 1].nombre}: ${NIVELES[nivel - 1].texto}`),
-      el('p', {}, el('button', { type: 'button', id: 'rr-suma', 'aria-pressed': String(suma),
-        onclick: () => { suma = !suma; guardarSuma(suma); alCambiar(); const b = caja.querySelector('#rr-suma'); if (b) b.focus({ preventScroll: true }); } }, 'Sumar niveles anteriores')),
-      el('p', { className: 'a', id: 'rr-suma-texto' }, suma ? (nivel === 1 ? 'Activado, pero el nivel 1 no tiene anteriores.' : `Se ven las ideas de los niveles 1 a ${nivel} juntas (para jazz: nivel 4).`) : 'Apagado: solo se ven las ideas de este nivel.'));
+      el('div', { className: 'rr-suma-fila' },
+        el('button', { type: 'button', id: 'rr-suma', 'aria-pressed': String(suma),
+          onclick: () => { suma = !suma; guardarSuma(suma); alCambiar(); const b = caja.querySelector('#rr-suma'); if (b) b.focus({ preventScroll: true }); } }, 'Sumar anteriores'),
+        el('span', { className: 'a', id: 'rr-suma-texto' }, suma ? (nivel === 1 ? 'Activado, pero el nivel 1 no tiene anteriores.' : `Ideas de los niveles 1 a ${nivel} juntas (jazz: nivel 4).`) : 'Apagado: solo este nivel.')));
   }
 
   function menu(conservar) {
@@ -281,11 +283,11 @@
     poner(
       barra(el('button', { type: 'button', title: 'Volver a Practicar', onclick: () => { vista = 'fuera'; volverFn(); } }, '← Practicar'), 'Rearmonizar'),
       el('div', { className: 'ccuerpo', 'data-rr': '1' },
-        el('p', {}, 'Elige una canción y un acorde: te sugiere cómo adornarlo, con las notas y la razón. Solo son ideas, no cambia tus canciones.'),
+        el('p', { className: 'rr-intro' }, 'Elige una canción y toca un acorde: te sugiere cómo adornarlo, con las notas y la razón. Solo son ideas, no cambia tus canciones.'),
         !M ? el('p', { id: 'rr-cargando' }, cargando ? 'Cargando la teoría…' : 'No se pudo cargar la teoría. Abre Teoría una vez con internet y vuelve aquí.') : null,
-        selectorNivel(() => menu(true)),
         el('div', { className: 'parte' }, el('h3', {}, 'Tus canciones'),
-          canciones.length ? el('div', { className: 'chips', id: 'rr-canciones' }, ...canciones.map(c => el('button', { type: 'button', className: 'rr-cancion', disabled: !M, onclick: () => abrirCancion(c) }, c.titulo || 'Sin título')))
+          canciones.length ? el('div', { className: 'rr-lista', id: 'rr-canciones' }, ...canciones.map(c => el('button', { type: 'button', className: 'rr-cancion', disabled: !M, onclick: () => abrirCancion(c) },
+            el('span', { className: 'rr-tit' }, el('b', {}, c.titulo || 'Sin título'), c.artista ? el('small', {}, c.artista) : null), c.tono ? el('span', { className: 'rr-tono' }, c.tono) : null)))
             : el('p', { id: 'rr-vacio' }, 'Aún no tienes canciones con acordes. Guarda una (con internet) y vuelve aquí.'))));
     caja.scrollTop = y;
   }
@@ -303,11 +305,11 @@
     const y = conservar ? caja.scrollTop : 0;
     prepararParte();
     let i = 0;
-    const acordes = grupos.map((g, gi) => [gi ? el('span', { className: 'a', 'aria-hidden': 'true' }, '|') : null, ...g.map(a => {
+    const acordes = grupos.map(g => el('span', { className: 'rr-comp' }, ...g.map(a => {
       const k = i++;
       return el('button', { type: 'button', className: 'rr-acorde', 'data-ix': String(k), 'aria-pressed': String(sel === k),
         onclick: () => { sel = sel === k ? -1 : k; vistaCancion(true); const b = caja.querySelector(`[data-ix="${k}"]`); if (b) b.focus({ preventScroll: true }); } }, cambios[k] ? cambios[k].acordes.join(' ') : a);
-    })]);
+    })));
     const sugerencias = sel < 0 ? el('p', { className: 'a', id: 'rr-pista' }, 'Toca un acorde para ver ideas.')
       : (ops[sel].length ? ops[sel].map((o, ix) => tarjeta(o, ix)) : [el('p', { className: 'a', id: 'rr-sinideas' }, 'Este acorde no tiene ideas en este nivel. Prueba otro acorde u otro nivel.')]);
     const hayCambios = Object.keys(cambios).length > 0;
@@ -316,22 +318,24 @@
       el('div', { className: 'ccuerpo', 'data-rr': '1' },
         cancion.partes.filter(p => p && p.prog).length > 1 ? el('div', { className: 'tg', rol: 'group', 'aria-label': 'Parte' }, ...cancion.partes.map((p, k) => p && p.prog ? el('button', {
           type: 'button', 'aria-pressed': String(k === parteIx), onclick: () => { parteIx = k; cambios = {}; sel = -1; vistaCancion(); } }, p.nombre || 'Parte ' + (k + 1)) : null)) : null,
+        el('div', { className: 'parte' }, el('h3', {}, 'Acordes'), el('div', { className: 'rr-acordes', id: 'rr-acordes' }, ...acordes)),
         selectorNivel(() => { cambios = {}; vistaCancion(true); }),
-        el('div', { className: 'parte' }, el('h3', {}, 'Acordes'), el('div', { className: 'tg', id: 'rr-acordes' }, ...acordes.flat())),
-        el('div', { className: 'parte', id: 'rr-ideas' }, el('h3', {}, 'Ideas'), ...[].concat(sugerencias)),
+        el('div', { className: 'parte', id: 'rr-ideas' }, el('h3', {}, sel >= 0 ? 'Ideas para ' + flat[sel] : 'Ideas'), ...[].concat(sugerencias)),
         hayCambios ? el('div', { className: 'parte', id: 'rr-version' }, el('h3', {}, 'Tu versión'), el('p', { className: 'rt-prog', id: 'rr-version-texto' }, versionTexto()),
-          el('p', {}, el('button', { type: 'button', id: 'rr-copiar', onclick: copiar }, 'Copiar'), ' ', el('button', { type: 'button', id: 'rr-limpiar', onclick: () => { cambios = {}; vistaCancion(true); } }, 'Quitar cambios'))) : null));
+          el('div', { className: 'rr-acciones' }, el('button', { type: 'button', id: 'rr-copiar', className: 'primario', onclick: copiar }, 'Copiar'), el('button', { type: 'button', id: 'rr-limpiar', onclick: () => { cambios = {}; vistaCancion(true); } }, 'Quitar cambios'))) : null));
     caja.scrollTop = y;
   }
 
-  function tarjeta(o, ix) {
+  function tarjeta(o) {
     const puesto = cambios[sel] && cambios[sel].id === o.id;
-    return el('div', { className: 'rr-idea', 'data-regla': o.id },
-      el('p', { className: 'rt-prog' }, o.acordes.join(' → ')),
-      el('p', { className: 'a' }, o.regla + (suma ? ' · nivel ' + o.nivel : '')),
-      el('p', { className: 'a' }, o.porque),
-      el('p', { className: 'a' }, 'Notas: ' + o.acordes.map((s, k) => s + ' (' + o.notas[k].join(' ') + ')').join(' · ')),
-      el('p', {}, el('button', { type: 'button', className: 'rr-oir', onclick: () => oir(o) }, 'Oír'), ' ',
+    return el('div', { className: 'rr-idea' + (puesto ? ' en-uso' : ''), 'data-regla': o.id },
+      el('div', { className: 'rr-cab' },
+        el('p', { className: 'rt-prog' }, o.acordes.join(' → ')),
+        el('span', { className: 'rr-regla' }, o.regla + (suma ? ' · nivel ' + o.nivel : ''))),
+      el('p', { className: 'rr-porque' }, o.porque),
+      el('p', { className: 'rr-notas' }, o.acordes.map((s, k) => s + ' · ' + o.notas[k].join(' ')).join('   →   ')),
+      el('div', { className: 'rr-acciones' },
+        el('button', { type: 'button', className: 'rr-oir', onclick: () => oir(o) }, '▶ Oír'),
         el('button', { type: 'button', className: puesto ? '' : 'primario', onclick: () => { if (puesto) delete cambios[sel]; else cambios[sel] = o; vistaCancion(true); } }, puesto ? 'Quitar' : 'Usar')));
   }
   function oir(o) {

@@ -882,13 +882,13 @@ test('PRACTICAR · menú ordenado: Hoy, Retos y Herramientas arriba; los temas s
   sinErrores(n); n.cerrar();
 });
 
-test('ENCABEZADO: el nombre del sitio sale en la pestaña junto al de la app, el logo toma su inicial y el aviso sin conexión dice "último cambio"', async () => {
+test('ENCABEZADO: el nombre del sitio sale en la pestaña junto al de la app, el logo es la corchea y el aviso sin conexión dice "último cambio"', async () => {
   memoria.clear(); sembrar([['Aquí estás', 'A', ['Coro', 'A E F#m D']]]);
   const doc = JSON.parse(memoria.get('repertorio/canciones.json').texto); doc.nombre = 'Zaenlly'; doc.intro = 'Santo sea Jesús'; doc.actualizado = '8 de noviembre de 2026';
   memoria.set('repertorio/canciones.json', { texto: JSON.stringify(doc), etag: '"e1"' });
   const n = await navegador('');
   await esperar(() => n.$('titulo').textContent === 'Zaenlly', 'nombre del sitio');
-  assert.equal(n.d.title, 'Zaenlly · EarPiano'); assert.equal(n.$('logo-l').textContent, 'Z'); assert.equal(n.$('intro').textContent, 'Santo sea Jesús');
+  assert.equal(n.d.title, 'Zaenlly · EarPiano'); assert.equal(n.d.querySelector('header .logo').tagName.toLowerCase(), 'svg', 'el logo es la corchea, no una letra'); assert.equal(n.$('intro').textContent, 'Santo sea Jesús');
   n.cerrar();
   memoria.clear(); sembrar([['Aquí estás', 'A', ['Coro', 'A E F#m D']]]);                 // sin nombre propio: solo el de la app
   const m = await navegador('');
@@ -1055,9 +1055,9 @@ test('PRACTICAR · Rearmonizar: nivel 5 (ciclo de dominantes y bajo caminando) y
   const pr = await abrirPractica(n);
   pr.querySelector('#pr-rearm-ir').click();
   await esperar(() => pr.querySelector('.rr-cancion') && !pr.querySelector('.rr-cancion').disabled, 'teoría cargada');
-  assert.equal(pr.querySelectorAll('[data-nivel]').length, 5, 'cinco niveles');
   pr.querySelector('.rr-cancion').click();
   await esperar(() => pr.querySelector('#rr-acordes'), 'la canción');
+  assert.equal(pr.querySelectorAll('[data-nivel]').length, 5, 'cinco niveles');
   pr.querySelector('[data-nivel="5"]').click();
   await esperar(() => pr.querySelector('[data-nivel="5"][aria-pressed="true"]'), 'nivel 5');
   assert.match(pr.querySelector('#rr-nivel-texto').textContent, /Ciclos y bajo caminando/);

@@ -474,14 +474,9 @@
     return [el('div', { className: 'fila' + (c === ultima ? ' ultima' : '') }, cuerpo, pastilla(c.tono), EDITOR && app.acciones && app.acciones(i))];
   }
 
-  let iniPuesta = ''; // el icono de la pestaña solo se rehace si cambia la letra, no en cada tecla
   function render() {
     document.title = data.nombre && data.nombre !== NOMBRE ? data.nombre + ' · ' + NOMBRE : NOMBRE;      // p. ej. "Zaenlly · EarPiano"
     $('titulo').textContent = data.nombre || NOMBRE;
-    // La letra de la ficha y del icono de la pestaña salen de la primera letra del nombre (Ajustes → Página).
-    const ini = ((data.nombre || NOMBRE).match(/[0-9A-Za-zÀ-ÿ]/) || ['R'])[0].toUpperCase();
-    $('logo-l').textContent = ini;
-    if (ini !== iniPuesta) { iniPuesta = ini; $('icono').href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#2a2620"/><text x="16" y="24" font-size="22" text-anchor="middle" fill="#faf6ee" font-family="Georgia,serif" font-weight="700">${ini}</text></svg>`); }
     $('intro').textContent = data.intro || '';
     $('pie').textContent = data.actualizado ? 'Actualizado: ' + data.actualizado + '.' : '';
     pastillas();
