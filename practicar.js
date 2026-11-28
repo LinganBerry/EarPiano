@@ -192,7 +192,7 @@
     const diaria = el('div', { className: 'parte', id: 'pr-diaria' }, el('h3', {}, 'Sesión diaria'),
       el('p', {}, 'Mezcla de todos los temas, ' + CFG.minutos + ' minutos. Sale más lo que menos dominas.'),
       el('p', {}, el('button', { type: 'button', className: 'primario', id: 'pr-diaria-ir', onclick: () => empezarDiaria() }, 'Empezar sesión diaria · ' + CFG.minutos + ' min'), ' ',
-        el('button', { type: 'button', id: 'pr-stats-ir', onclick: () => pintarEstadisticas() }, '📊 Estadísticas')));
+        el('button', { type: 'button', id: 'pr-stats-ir', onclick: () => pintarEstadisticas() }, 'Estadísticas')));
     caja.replaceChildren(barra(el('button', { type: 'button', title: 'Volver (Esc)', onclick: () => history.back() }, '← Volver'), 'Practicar'),
       el('div', { className: 'ccuerpo' }, el('section', { id: 'pr-hoy' }, el('h2', { className: 'pr-grupo' }, 'Hoy'), estado, diaria, repaso),
         grupo('Retos', 'pr-g-retos', filasRetos, 'Tócalos en tu piano y compruébalos. Sin sonido ni internet.'), grupo('Herramientas', 'pr-g-herr', filasHerr),

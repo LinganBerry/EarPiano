@@ -168,9 +168,11 @@
     el('div', { className: 'tg' }, ...opciones.map(([v, texto]) =>
       el('button', { type: 'button', 'aria-pressed': String(v === activo), onclick: () => alElegir(v) }, texto)));
   function selector(etiqueta, opciones, valor, alElegir) {
+    const hay = opciones.some(([v]) => v === valor);   // si el valor actual no está en la lista, que no quede en blanco
     const s = el('select', { 'aria-label': etiqueta, onchange: e => alElegir(e.target.value) },
+      ...(hay ? [] : [el('option', { value: '', disabled: true }, etiqueta + '…')]),
       ...opciones.map(([v, t]) => el('option', { value: v }, t)));
-    s.value = valor;
+    s.value = hay ? valor : '';
     return s;
   }
   const fichas = (notas, grados) => el('div', { className: 'chips' },
@@ -243,11 +245,6 @@
     if (otros.length) detalles.push(nota('También se escribe: ' + otros.slice(0, 6).join(', ')));
     detalles.push(fichas(ch.notes, grados), nota('Fórmula: ' + grados.join(' ') + ' (' + ch.intervals.map(nombreIntervalo).join(', ') + ')'));
     const alt = alturas(ch.notes, false);
-    if (ch.notes.length <= 4) {
-      const nombres = ['Posición fundamental', '1ª inversión', '2ª inversión', '3ª inversión'];
-      ch.notes.forEach((_, i) => detalles.push(el('div', { className: 'parte' }, el('h3', {}, nombres[i]),
-        el('div', { className: 'chips' }, ...ch.notes.slice(i).concat(ch.notes.slice(0, i)).map(n => el('span', { className: 'chip' }, el('b', {}, n)))))));
-    }
     return { titulo: sim, notas: ch.notes, raiz: ch.notes[0], botones: [sonar('▶ Acorde', alt, true), sonar('▶ Arpegio', alt, false)], controles, detalles };
   }
 
