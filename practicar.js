@@ -130,7 +130,7 @@
     const yVuelta = pantalla === 'inicio' ? caja.scrollTop : yInicio;
     clearTimeout(temporizador); ses = null; mod = 0; pantalla = 'inicio'; window.RepertorioAudio?.detener();
     const est = N.estadisticas(todas()), lista = todas();
-    const hoyN = lista.filter(s => s.f === hoy()).reduce((x, s) => x + s.n, 0), racha = N.racha(lista, hoy());
+    const hoyN = lista.filter(s => s.f === hoy()).reduce((x, s) => x + s.n, 0) + (window.RepertorioLocal.diasContados()[hoy()] || 0), racha = rachaTotal(lista);
     // Repetición espaciada: lo que toca repasar hoy (fallado antes y ya cerca de olvidarse), lo más atrasado primero.
     const debiles = window.Repaso ? window.Repaso.pendientes(window.Repaso.calcular(lista, hoy()), { max: 3, filtro: k => /^(sol|fa|ia|id|ih|ac|as|af|an|eg):/.test(k) }) : [];
     const pass = el('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña', id: 'pr-pass', 'aria-label': 'Contraseña del editor' });
@@ -258,24 +258,22 @@
       el('div', { className: 'est-medidor', rol: 'img', 'aria-label': 'Acierto reciente ' + pct(p) }, el('span', { style: 'width:' + Math.round((p || 0) * 100) + '%;background:' + colorPct(p) })));
   }
   // Empezar el historial de cero: sesiones (servidor y este dispositivo) y estadísticas locales de Reconocer, Progresiones, Escalas y Retos. No se puede deshacer.
-  async function reiniciarHistorial() {
-    const n = todas().length, conPase = !!token();
-    if (!confirm('¿Empezar el historial de cero?\n\nSe borran ' + n + ' sesiones de práctica ' + (conPase ? 'del servidor y de este dispositivo' : 'de este dispositivo') + ' y las estadísticas de Reconocer acordes, Progresiones y Escalas de este dispositivo. No se puede deshacer.')) return;
-    if (conPase) {
-      const r = await llamar('reiniciar', { confirmar: 'EMPEZAR-DE-CERO' });
-      if (!r.ok) { alert('No se pudo borrar en el servidor (' + (r.j.error || 'error') + '). No se cambió nada.'); return; }
-    }
-    datos.servidor = []; datos.pend = []; datos.apartadas = []; persistir();
-    for (const k of ['repertorio-reconocer-v1', 'repertorio-prog-v1', 'repertorio-esc-v1', 'repertorio-retos-v1']) { try { localStorage.removeItem(k); } catch (e) { /* nada */ } }
-    sync = { estado: conPase ? 'ok' : 'local', texto: '' };
-    pintarEstadisticas();
+  // Respuestas de Reconocer acordes, Progresiones y Escalas (conteo por día, aparte de las sesiones de leer notas).
+  const rachaTotal = lista => N.racha([...lista, ...Object.keys(window.RepertorioLocal.diasContados()).map(f => ({ f }))], hoy());
+  function tarjetaOtros() {
+    const d = window.RepertorioLocal.diasContados();
+    let sem = 0;
+    for (let i = 0; i < 7; i++) { const x = new Date(); x.setDate(x.getDate() - i); sem += d[x.toLocaleDateString('en-CA')] || 0; }
+    if (!sem) return null;
+    return el('div', { className: 'parte' }, el('h3', {}, 'Acordes, progresiones y escalas'),
+      el('p', { className: 'pr-datos' }, el('b', {}, 'Hoy: '), (d[hoy()] || 0) + ' preguntas · ', el('b', {}, '7 días: '), sem + ' preguntas'));
   }
   function pintarEstadisticas() {
     dejarInicio();
     clearTimeout(temporizador); ses = null; pantalla = 'estadisticas'; window.RepertorioAudio?.detener();
     const lista = todas(), est = N.estadisticas(lista), semana = N.resumenSemana(lista, hoy()), deb = N.debiles(est, 8), len = N.lentos(est, 5);
     const total = lista.reduce((x, s) => x + s.n, 0), aciertos = lista.reduce((x, s) => x + s.a, 0);
-    const sumaSemana = semana.reduce((x, d) => x + d.n, 0), seguidos = N.racha(lista, hoy());
+    const sumaSemana = semana.reduce((x, d) => x + d.n, 0), seguidos = rachaTotal(lista);
     const filas = Object.entries(est.temas).map(([k, t]) => { const i = k.lastIndexOf(':'), tema = k.slice(0, i), nivel = Number(k.slice(i + 1)); return { tema, nivel, t }; })
       .filter(x => N.TEMAS[x.tema] && N.TEMAS[x.tema].niveles.some(v => v.id === x.nivel)).sort((a, b) => Object.keys(N.TEMAS).indexOf(a.tema) - Object.keys(N.TEMAS).indexOf(b.tema) || a.nivel - b.nivel);
     refrescarTimer('estadisticas', pintarEstadisticas);
@@ -284,13 +282,13 @@
         el('h2', { id: 'pr-stats', tabIndex: -1 }, total ? `${total} preguntas · ${pct(aciertos / total)}` : 'Aún no hay práctica'),
         !total && el('p', {}, 'Haz una sesión y aquí verás tu progreso.'),
         tiempoTimer(),
+        tarjetaOtros(),
         total ? el('div', { className: 'est-resumen' }, tarjeta(semana[semana.length - 1].n, 'hoy'), tarjeta(sumaSemana, '7 días'), tarjeta(pct(aciertos / total), 'aciertos'), tarjeta(seguidos, seguidos === 1 ? 'día seguido' : 'días seguidos')) : null,
         total ? el('div', { className: 'parte' }, el('h3', {}, 'Últimos 7 días'), barrasSemana(semana)) : null,
         filas.length ? el('div', { className: 'parte' }, el('h3', {}, 'Por tema'), ...filas.map(x => medidorTema(x, est))) : null,
         deb.length ? el('div', { className: 'parte' }, el('h3', {}, 'Puntos débiles'), el('div', { className: 'chips' }, ...deb.map(d => el('span', { className: 'chip' }, el('b', {}, d.rotulo), el('i', { className: 'rom' }, pct(d.acierto) + ' · ' + d.intentos + ' int.'))))) : null,
         len.length ? el('div', { className: 'parte' }, el('h3', {}, 'Los más lentos'), el('div', { className: 'chips' }, ...len.map(d => el('span', { className: 'chip' }, el('b', {}, d.rotulo), el('i', { className: 'rom' }, d.seg + ' s'))))) : null,
-        el('p', {}, el('button', { type: 'button', className: 'primario', onclick: () => empezarDiaria() }, 'Empezar sesión diaria · ' + CFG.minutos + ' min')),
-        el('p', { className: 'pista-ayuda' }, el('button', { type: 'button', id: 'pr-reiniciar', onclick: reiniciarHistorial }, 'Empezar de cero'))));
+        el('p', {}, el('button', { type: 'button', className: 'primario', onclick: () => empezarDiaria() }, 'Empezar sesión diaria · ' + CFG.minutos + ' min'))));
     $('pr-stats').focus(); caja.scrollTop = 0;
   }
 
