@@ -82,6 +82,7 @@
     } catch (e) { sync = { estado: 'sin-red' }; }
     pintarEstado();
     if (!caja.hidden && pantalla === 'inicio') pintarInicio();
+    refrescarTimer('inicio', pintarInicio);        // "Sincronizar ahora" también trae lo practicado en TimerPiano
   }
   const TEXTO_ESTADO = {
     local: 'Progreso solo en este dispositivo. Entra con tu contraseña para verlo en todos.',
@@ -407,26 +408,29 @@
   }
 
   // Sesión diaria: se guarda una sesión normal por cada tema y nivel que salió (así las estadísticas no cambian).
-  function guardarDiaria() {
+  // Guardar a medias (al ocultar la app) y otra vez al terminar no duplica: la sesión conserva su id y reemplaza lo pendiente.
+  const ponerPend = s => { const i = datos.pend.findIndex(x => x.id === s.id); if (i >= 0) datos.pend[i] = s; else datos.pend.push(s); };
+  function guardarDiaria(parcial) {
     const grupos = new Map();
     ses.hechas.forEach((h, i) => { const [t, l] = ses.marcas[i], k = t + ':' + l; if (!grupos.has(k)) grupos.set(k, { tema: t, nivel: l, q: [] }); grupos.get(k).q.push(h); });
     const total = { a: 0, n: 0, ms: 0, grupos: [] };
     for (const g of grupos.values()) {
       const q = g.q.slice(0, 100), a = q.filter(h => h[1]).length, ms = Math.min(3600000, q.reduce((x, h) => x + h[2], 0));
-      datos.pend.push({ id: nuevoId(), t: g.tema, l: g.nivel, f: hoy(), n: q.length, a, ms, q });
+      const k = g.tema + ':' + g.nivel, ids = ses.ids || (ses.ids = {});
+      ponerPend({ id: ids[k] || (ids[k] = nuevoId()), t: g.tema, l: g.nivel, f: hoy(), n: q.length, a, ms, q });
       total.a += a; total.n += q.length; total.ms += ms; total.grupos.push({ tema: g.tema, nivel: g.nivel, a, n: q.length });
     }
     persistir(); sync = { estado: 'pendiente' };
-    if (token()) sincronizar();
+    if (!parcial && token()) sincronizar();
     return total;
   }
-  function guardarSesion() {
+  function guardarSesion(parcial) {
     if (!ses || !ses.hechas.length) return null;
-    if (ses.diaria) return guardarDiaria();
+    if (ses.diaria) return guardarDiaria(parcial);
     const n = Math.min(100, ses.hechas.length), q = ses.hechas.slice(0, n);
-    const s = { id: nuevoId(), t: ses.tema, l: ses.nivel, f: hoy(), n, a: q.filter(h => h[1]).length, ms: Math.min(3600000, q.reduce((x, h) => x + h[2], 0)), q };
-    datos.pend.push(s); persistir(); sync = { estado: 'pendiente' };
-    if (token()) sincronizar();
+    const s = { id: ses.idGuardado || (ses.idGuardado = nuevoId()), t: ses.tema, l: ses.nivel, f: hoy(), n, a: q.filter(h => h[1]).length, ms: Math.min(3600000, q.reduce((x, h) => x + h[2], 0)), q };
+    ponerPend(s); persistir(); sync = { estado: 'pendiente' };
+    if (!parcial && token()) sincronizar();
     return s;
   }
   function terminar() {
@@ -486,13 +490,17 @@
   }
   function cerrar() {
     window.RepertorioAudio?.detener();
-    if (ses && ses.hechas.length >= 3) guardarSesion();        // una sesión a medias se conserva si respondiste 3 o más
+    if (ses && ses.hechas.length >= 1) guardarSesion();        // una sesión a medias se conserva si respondiste al menos 1
     clearTimeout(temporizador); ses = null;
     caja.hidden = true; document.body.classList.remove('fija');
     const o = origenFoco && origenFoco.isConnected ? origenFoco : $('practica-btn');
     if (o) setTimeout(() => o.focus({ preventScroll: true }), 0);
     origenFoco = null;
   }
+  // Si cierras la app o bloqueas el teléfono a mitad de una sesión, lo respondido (aunque sea una sola) queda guardado en el aparato y se sube después.
+  const guardarAlOcultar = () => { if (ses && ses.hechas.length >= 1) guardarSesion(true); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) guardarAlOcultar(); });
+  window.addEventListener('pagehide', guardarAlOcultar);
   // Atrás dentro de Practicar (sesión, resultado, lección, estadísticas) vuelve al menú de Practicar; solo desde el menú se sale.
   window.addEventListener('popstate', () => {
     if (caja.hidden) return;
@@ -500,12 +508,14 @@
     if (A && performance.now() - A.cerroCancionEn < 300) return;   // ese atrás cerró la canción que abriste desde aquí
     if (pantalla === 'inicio') return cerrar();
     if (pantalla === 'retos' && modRetos && modRetos.atras()) { history.pushState({ practica: true }, ''); return; }
-    if (ses && ses.hechas.length >= 3) guardarSesion();        // igual que al salir: una sesión a medias se conserva
+    if (ses && ses.hechas.length >= 1) guardarSesion();        // igual que al salir: una sesión a medias se conserva
     history.pushState({ practica: true }, '');
     pintarInicio();
     caja.focus({ preventScroll: true });
   });
   $('practica-btn').addEventListener('click', abrir);
   window.addEventListener('online', () => { if (token() && datos.pend.length) sincronizar(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !ses && token() && datos.pend.length) sincronizar(); });   // al volver a la app, lo pendiente sube enseguida
+  if (token() && datos.pend.length) sincronizar();                                                                                     // al abrir la app, lo que quedó a medias sube enseguida
   window.RepertorioPractica = { CFG, datos, todas, sincronizar, empezar, responder: r => responder(r), estadoSesion: () => ses };
 })();
