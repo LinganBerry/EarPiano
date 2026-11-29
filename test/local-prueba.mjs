@@ -42,3 +42,13 @@ test('enviar: si la red no responde a tiempo, falla con e.tiempo = true; si no h
   globalThis.fetch = async () => { throw new TypeError('sin red'); };
   await assert.rejects(L.enviar('/api/x', {}, 20), e => e.tiempo === undefined);
 });
+
+test('conteo por día (Reconocer, Progresiones, Escalas): suma, guarda en su propia clave y descarta lo dañado', () => {
+  localStorage.removeItem('repertorio-dia-v1');
+  assert.deepEqual(L.diasContados(), {});
+  L.contarHoy(); L.contarHoy(); L.contarHoy();
+  const hoy = new Date().toLocaleDateString('en-CA');
+  assert.equal(L.diasContados()[hoy], 3);
+  localStorage.setItem('repertorio-dia-v1', JSON.stringify({ 'no-fecha': 5, '2026-02-01': -1, '2026-02-02': 4 }));
+  assert.deepEqual(L.diasContados(), { '2026-02-02': 4 });
+});

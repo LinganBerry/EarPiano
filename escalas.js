@@ -164,7 +164,7 @@
   function responder(bien) {
     if (!ses || ses.fase === 'pregunta' || enGuardia()) return;
     const r = ses.reto, cuenta = bien && ses.fase === 'toque';
-    registrar(est, r.item, cuenta, ses.ms); guardar(EST, est);
+    registrar(est, r.item, cuenta, ses.ms); guardar(EST, est); window.RepertorioLocal.contarHoy?.();
     ses.hechas.push({ rotulo: r.titulo, bien: cuenta, ms: ses.ms });
     siguiente();
   }

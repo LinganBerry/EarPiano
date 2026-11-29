@@ -130,7 +130,7 @@
     const yVuelta = pantalla === 'inicio' ? caja.scrollTop : yInicio;
     clearTimeout(temporizador); ses = null; mod = 0; pantalla = 'inicio'; window.RepertorioAudio?.detener();
     const est = N.estadisticas(todas()), lista = todas();
-    const hoyN = lista.filter(s => s.f === hoy()).reduce((x, s) => x + s.n, 0) + (window.RepertorioLocal.diasContados()[hoy()] || 0), racha = rachaTotal(lista);
+    const hoyN = lista.filter(s => s.f === hoy()).reduce((x, s) => x + s.n, 0) + (diasHechos()[hoy()] || 0), racha = rachaTotal(lista);
     // Repetición espaciada: lo que toca repasar hoy (fallado antes y ya cerca de olvidarse), lo más atrasado primero.
     const debiles = window.Repaso ? window.Repaso.pendientes(window.Repaso.calcular(lista, hoy()), { max: 3, filtro: k => /^(sol|fa|ia|id|ih|ac|as|af|an|eg):/.test(k) }) : [];
     const pass = el('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña', id: 'pr-pass', 'aria-label': 'Contraseña del editor' });
@@ -259,9 +259,10 @@
   }
   // Empezar el historial de cero: sesiones (servidor y este dispositivo) y estadísticas locales de Reconocer, Progresiones, Escalas y Retos. No se puede deshacer.
   // Respuestas de Reconocer acordes, Progresiones y Escalas (conteo por día, aparte de las sesiones de leer notas).
-  const rachaTotal = lista => N.racha([...lista, ...Object.keys(window.RepertorioLocal.diasContados()).map(f => ({ f }))], hoy());
+  const diasHechos = () => { try { return window.RepertorioLocal.diasContados ? window.RepertorioLocal.diasContados() : {}; } catch (e) { return {}; } };   // si local.js es viejo, Practicar abre igual
+  const rachaTotal = lista => N.racha([...lista, ...Object.keys(diasHechos()).map(f => ({ f }))], hoy());
   function tarjetaOtros() {
-    const d = window.RepertorioLocal.diasContados();
+    const d = diasHechos();
     let sem = 0;
     for (let i = 0; i < 7; i++) { const x = new Date(); x.setDate(x.getDate() - i); sem += d[x.toLocaleDateString('en-CA')] || 0; }
     if (!sem) return null;
@@ -512,7 +513,7 @@
     caja.focus({ preventScroll: true });
   });
   $('practica-btn').addEventListener('click', abrir);
-  window.addEventListener('online', () => { if (token() && datos.pend.length) sincronizar(); });
+  window.addEventListener('online', () => { if (!ses && token() && datos.pend.length) sincronizar(); });   // no subir una sesión a medias: el servidor no admite repetir su id
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !ses && token() && datos.pend.length) sincronizar(); });   // al volver a la app, lo pendiente sube enseguida
   if (token() && datos.pend.length) sincronizar();                                                                                     // al abrir la app, lo que quedó a medias sube enseguida
   window.RepertorioPractica = { CFG, datos, todas, sincronizar, empezar, responder: r => responder(r), estadoSesion: () => ses };

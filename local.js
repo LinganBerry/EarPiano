@@ -26,5 +26,18 @@
     finally { clearTimeout(t); }
   }
 
-  raiz.RepertorioLocal = { leer, guardar, leerPase, guardarPase, olvidarPase, enviar };
+  // Cuántas preguntas respondiste cada día en Reconocer acordes, Progresiones y Escalas. Clave aparte: no toca dónde ni cómo guardan sus estadísticas.
+  const DIA = 'repertorio-dia-v1';
+  function diasContados() {
+    const d = leer(DIA, {}), out = {};
+    if (d && typeof d === 'object' && !Array.isArray(d)) for (const [f, n] of Object.entries(d)) if (/^\d{4}-\d{2}-\d{2}$/.test(f) && Number.isInteger(n) && n > 0 && n < 1e6) out[f] = n;
+    return out;
+  }
+  function contarHoy() {
+    const d = diasContados(), f = new Date().toLocaleDateString('en-CA');
+    d[f] = (d[f] || 0) + 1;
+    guardar(DIA, Object.fromEntries(Object.keys(d).sort().slice(-60).map(k => [k, d[k]])));
+  }
+
+  raiz.RepertorioLocal = { leer, guardar, leerPase, guardarPase, olvidarPase, enviar, diasContados, contarHoy };
 })(typeof window !== 'undefined' ? window : globalThis);
