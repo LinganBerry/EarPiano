@@ -131,6 +131,8 @@
     clearTimeout(temporizador); ses = null; mod = 0; pantalla = 'inicio'; window.RepertorioAudio?.detener();
     const est = N.estadisticas(todas()), lista = todas();
     const hoyN = lista.filter(s => s.f === hoy()).reduce((x, s) => x + s.n, 0) + (diasHechos()[hoy()] || 0), racha = rachaTotal(lista);
+    const hoyMinTimer = (() => { try { return window.RepertorioTimer.minutos(window.RepertorioTimer.resumenActual().hoy); } catch (e) { return 0; } })();
+    const sinPracticarHoy = hoyN === 0 && hoyMinTimer === 0 && new Date().getHours() >= 12;
     // Repetición espaciada: lo que toca repasar hoy (fallado antes y ya cerca de olvidarse), lo más atrasado primero.
     const debiles = window.Repaso ? window.Repaso.pendientes(window.Repaso.calcular(lista, hoy()), { max: 3, filtro: k => /^(sol|fa|ia|id|ih|ac|as|af|an|eg):/.test(k) }) : [];
     const pass = el('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña', id: 'pr-pass', 'aria-label': 'Contraseña del editor' });
@@ -148,7 +150,9 @@
     pass.addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
     const conPase = !!token();
     const estado = el('div', { className: 'parte' },
-      el('p', { className: 'pr-datos' }, el('b', {}, 'Hoy: '), hoyN + ' preguntas · ', el('b', {}, 'Racha: '), racha + (racha === 1 ? ' día' : ' días')),
+      el('p', { className: 'pr-datos' }, el('b', {}, 'Hoy: '), hoyN + ' preguntas · ', hoyMinTimer + ' min de piano · ', el('b', {}, 'Racha: '), racha + (racha === 1 ? ' día' : ' días')),
+      puntosSemana(lista),
+      sinPracticarHoy && el('p', { className: 'aviso-a' }, 'Aún no practicas hoy.'),
       el('p', { className: 'a', id: 'pr-estado', 'aria-live': 'polite' }, textoEstado()),
       !conPase && el('details', {}, el('summary', {}, 'Entrar para sincronizar'),
         el('label', { className: 'campo' }, el('span', {}, 'Contraseña del editor'), pass),
@@ -260,7 +264,19 @@
   // Empezar el historial de cero: sesiones (servidor y este dispositivo) y estadísticas locales de Reconocer, Progresiones, Escalas y Retos. No se puede deshacer.
   // Respuestas de Reconocer acordes, Progresiones y Escalas (conteo por día, aparte de las sesiones de leer notas).
   const diasHechos = () => { try { return window.RepertorioLocal.diasContados ? window.RepertorioLocal.diasContados() : {}; } catch (e) { return {}; } };   // si local.js es viejo, Practicar abre igual
-  const rachaTotal = lista => N.racha([...lista, ...Object.keys(diasHechos()).map(f => ({ f }))], hoy());
+  const diasTimer = () => { try { return window.RepertorioTimer.diasSemanaActual ? window.RepertorioTimer.diasSemanaActual() : {}; } catch (e) { return {}; } };   // últimos 7 días; si es viejo, Practicar abre igual
+  const rachaTotal = lista => N.racha([...lista, ...Object.keys(diasHechos()).map(f => ({ f })), ...Object.entries(diasTimer()).filter(([, s]) => s > 0).map(([f]) => ({ f }))], hoy());
+  // Puntos de los últimos 7 días: relleno si ese día se practicó algo (notas, acordes/progresiones/escalas o TimerPiano).
+  function puntosSemana(lista) {
+    const porDia = {}; for (const s of lista) porDia[s.f] = (porDia[s.f] || 0) + s.n;
+    const dh = diasHechos(), dt = diasTimer(), hoyF = hoy(), dias = [];
+    for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const f = d.toLocaleDateString('en-CA'); dias.push(f); }
+    return el('p', { className: 'pr-datos', 'aria-label': 'Práctica de los últimos 7 días' },
+      ...dias.map(f => el('span', {
+        title: f, style: 'display:inline-block;width:.6rem;height:.6rem;margin-right:.3rem;border-radius:99px;' +
+          ((porDia[f] > 0 || dh[f] > 0 || dt[f] > 0) ? 'background:var(--accent)' : 'background:var(--line)') + (f === hoyF ? ';outline:1.5px solid var(--ink)' : '')
+      })));
+  }
   function tarjetaOtros() {
     const d = diasHechos();
     let sem = 0;

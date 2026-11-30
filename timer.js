@@ -86,6 +86,16 @@
     const t = limpiarTotales(leer(CLAVE_T));
     return t ? { ...resumenDeTotales(t, hoy), sincronizado: true } : { ...resumen(api.estado(), hoy), sincronizado: false };
   };
+  // Segundos practicados cada uno de los últimos 7 días (hoy incluido), para los puntos de la semana en Practicar.
+  api.diasSemanaActual = (hoy = fecha()) => {
+    const t = limpiarTotales(leer(CLAVE_T));
+    let dias;
+    if (t) { dias = t.dias; }
+    else { dias = {}; for (const s of limpiar(api.estado()).ses) { const d = dias[s.f] || (dias[s.f] = [0, 0, 0, 0]); s.d.forEach((x, i) => { d[i] += x; }); } }
+    const out = {};
+    for (let f = sumarDias(hoy, -6); f <= hoy; f = sumarDias(f, 1)) out[f] = total(dias[f] || [0, 0, 0, 0]);
+    return out;
+  };
   // Pide los totales al servidor (solo si hay pase). Devuelve true si cambiaron (para volver a pintar). Sin señal o sin pase: no pasa nada.
   api.refrescar = async () => {
     const { leerPase, olvidarPase, enviar } = window.RepertorioLocal, pase = leerPase();
