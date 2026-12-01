@@ -52,3 +52,43 @@ test('conteo por día (Reconocer, Progresiones, Escalas): suma, guarda en su pro
   localStorage.setItem('repertorio-dia-v1', JSON.stringify({ 'no-fecha': 5, '2026-02-01': -1, '2026-02-02': 4 }));
   assert.deepEqual(L.diasContados(), { '2026-02-02': 4 });
 });
+
+test('copia de progreso: descarga solo claves de progreso (nunca el pase) y al importar suma sin pisar', () => {
+  const fake = (datos = {}) => ({ m: { ...datos }, getItem(k) { return k in this.m ? this.m[k] : null; }, setItem(k, v) { this.m[k] = v; } });
+  const ses = id => ({ id, t: '2026-11-20T10:00:00Z', q: [['ia:3m', 1, 900]] });
+  const origen = fake({
+    'repertorio-practica-v1': JSON.stringify({ servidor: [ses('a')], pend: [ses('b')], apartadas: [] }),
+    'repertorio-reconocer-v1': JSON.stringify({ items: { x: 1 } }),
+    'repertorio-dia-v1': JSON.stringify({ '2026-11-20': 5 }),
+    'repertorio-sesion-v3': JSON.stringify({ pase: 'SECRETO' }),
+    'repertorio-metronomo-bpm': '100'
+  });
+  const copia = L.copiaProgreso(origen), texto = JSON.stringify(copia);
+  assert.equal(copia.tipo, 'progreso'); assert.ok(!texto.includes('SECRETO'), 'el pase no viaja en la copia');
+  assert.deepEqual(Object.keys(copia.datos).sort(), ['repertorio-dia-v1', 'repertorio-practica-v1', 'repertorio-reconocer-v1']);
+
+  const r = L.leerCopiaProgreso(texto); assert.equal(r.ok, true);
+  const destino = fake({
+    'repertorio-practica-v1': JSON.stringify({ servidor: [ses('a')], pend: [ses('z')], apartadas: [] }),
+    'repertorio-reconocer-v1': JSON.stringify({ items: { y: 2 } }),
+    'repertorio-dia-v1': JSON.stringify({ '2026-11-20': 9, '2026-11-19': 1 })
+  });
+  const res = L.restaurarProgreso(r.datos, destino);
+  const prac = JSON.parse(destino.m['repertorio-practica-v1']);
+  assert.equal(res.sesionesNuevas, 1, 'solo la "b" es nueva');
+  assert.deepEqual([...prac.servidor, ...prac.pend].map(s => s.id).sort(), ['a', 'b', 'z']);
+  assert.deepEqual(JSON.parse(destino.m['repertorio-reconocer-v1']), { items: { y: 2 } }, 'no pisa lo que ya había');
+  assert.deepEqual(JSON.parse(destino.m['repertorio-dia-v1']), { '2026-11-20': 9, '2026-11-19': 1 }, 'queda el mayor conteo de cada día');
+  const otra = L.restaurarProgreso(r.datos, destino); assert.equal(otra.sesionesNuevas, 0, 'importar dos veces no duplica');
+
+  const vacio = fake(); L.restaurarProgreso(r.datos, vacio);
+  assert.deepEqual(JSON.parse(vacio.m['repertorio-reconocer-v1']), { items: { x: 1 } }, 'si no había nada, se rellena');
+});
+
+test('copia de progreso: rechaza archivos que no son una copia', () => {
+  for (const mal of ['no es json', '[]', '{"tipo":"canciones","datos":{}}', '{"tipo":"progreso"}', '{"tipo":"progreso","datos":{"repertorio-sesion-v3":{"pase":"x"}}}', 5])
+    assert.equal(L.leerCopiaProgreso(mal).ok, false, String(mal));
+  const fake = { m: {}, getItem() { return null; }, setItem(k, v) { this.m[k] = v; } };
+  L.restaurarProgreso({ 'repertorio-sesion-v3': { pase: 'x' }, 'otra-cosa': 1 }, fake);
+  assert.deepEqual(fake.m, {}, 'ignora claves que no son de progreso');
+});

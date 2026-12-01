@@ -44,3 +44,26 @@ test('cambiar el tempo mientras suena se aplica desde el siguiente clic; alterna
   mock.timers.reset();
   assert.equal(M.crear(() => { throw new Error('sin audio'); }).iniciar(), false, 'sin audio: no revienta');
 });
+
+test('silencios al azar: 2 compases sonando, luego mudos de a lo más 2 seguidos, y el primer tiempo vuelve acentuado', () => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  const ctx = audioFalso(), m = M.crear(() => ctx, () => 0);     // azar = 0: siempre toca silencio, salvo el tope
+  assert.equal(m.huecos(), false, 'por defecto desactivado');
+  m.fijar(240); m.fijarHuecos(true); m.iniciar();                // 0.25 s por tiempo, compás = 1 s
+  for (let k = 1; k <= 20; k++) { ctx.currentTime = k * 0.25; mock.timers.tick(25); }
+  const antes = ctx.clics.filter(c => c.t < 5);
+  // compases: 0 suena, 1 suena, 2 mudo, 3 mudo, 4 suena → 3 compases × 4 clics
+  assert.equal(antes.length, 12);
+  assert.equal(antes.filter(c => c.f === 1500).length, 3, 'un acento por compás sonoro');
+  assert.ok(antes.every(c => c.t < 2.1 || c.t >= 4), 'nada suena en los compases 2 y 3');
+  m.parar(); mock.timers.reset();
+});
+
+test('sin silencios activados suenan todos los tiempos aunque el azar diga mudo', () => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  const ctx = audioFalso(), m = M.crear(() => ctx, () => 0);
+  m.fijar(240); m.fijarHuecos(false); m.iniciar();
+  for (let k = 1; k <= 20; k++) { ctx.currentTime = k * 0.25; mock.timers.tick(25); }
+  assert.equal(ctx.clics.filter(c => c.t < 5).length, 20);
+  m.parar(); mock.timers.reset();
+});

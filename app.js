@@ -352,9 +352,11 @@
     const pintarMetro = () => {
       const b = $('metro-ini'); if (b) { b.textContent = metro.sonando() ? '■ Parar' : '▶ Metrónomo'; b.setAttribute('aria-pressed', String(metro.sonando())); }
       const t = $('metro-bpm'); if (t) t.textContent = metro.bpm() + ' BPM';
+      const h = $('metro-huecos'); if (h) h.setAttribute('aria-pressed', String(metro.huecos()));
     };
     const alternarMetro = () => { metro.alternar(); pintarMetro(); };
     const cambiarBpm = d => { metro.fijar(metro.bpm() + d); pintarMetro(); };
+    const alternarHuecos = () => { metro.fijarHuecos(!metro.huecos()); pintarMetro(); };
     const cambiarTr = d => { transp = ((transp + d) % 12 + 12) % 12; if (transp > 6) transp -= 12; mostrar(); };
     const hoja = c.letra && window.Hoja ? window.Hoja.interpretar(c.letra) : [];
     const conHoja = hoja.length > 0, verLetra = conHoja && vistaLetra;
@@ -391,7 +393,8 @@
           el('button', { type: 'button', id: 'metro-ini', 'aria-pressed': String(metro.sonando()), onclick: alternarMetro }, metro.sonando() ? '■ Parar' : '▶ Metrónomo'),
           el('button', { type: 'button', id: 'metro-menos', 'aria-label': 'Bajar 5 pulsaciones por minuto', onclick: () => cambiarBpm(-5) }, '−'),
           el('span', { id: 'metro-bpm', className: 'transp-txt' }, metro.bpm() + ' BPM'),
-          el('button', { type: 'button', id: 'metro-mas', 'aria-label': 'Subir 5 pulsaciones por minuto', onclick: () => cambiarBpm(5) }, '+')),
+          el('button', { type: 'button', id: 'metro-mas', 'aria-label': 'Subir 5 pulsaciones por minuto', onclick: () => cambiarBpm(5) }, '+'),
+          el('button', { type: 'button', id: 'metro-huecos', 'aria-pressed': String(metro.huecos()), title: 'Silencia compases al azar para que sostengas el pulso tú. El primer tiempo de cada compás vuelve a sonar.', onclick: alternarHuecos }, 'Silencios')),
         enlace && el('p', { className: 'noimp' }, el('a', { href: enlace, target: '_blank', rel: 'noopener noreferrer' }, 'Escuchar referencia ↗')),
         conHoja && el('div', { className: 'pastillas vistas noimp', rol: 'group', 'aria-label': 'Vista de la canción' },
           el('button', { type: 'button', 'data-v': 'acordes', 'aria-pressed': String(!verLetra), onclick: () => cambiarVista(false) }, 'Acordes'),

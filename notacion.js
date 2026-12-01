@@ -197,6 +197,15 @@
     return Object.entries(est.items).filter(([, i]) => i.v >= 3 && i.a / i.v < 0.8).sort((x, y) => x[1].a / x[1].v - y[1].a / y[1].v || y[1].v - x[1].v).slice(0, max)
       .map(([item, i]) => ({ item, rotulo: rotulo(item), acierto: i.a / i.v, intentos: i.v }));
   }
+  // Mapa de calor: acierto por intervalo (subiendo, bajando y a la vez) y por tipo de acorde. acierto = null: aún sin datos.
+  const CORTA_ACORDE = { mayor: 'M', menor: 'm', dim: 'dim', aum: 'aum', maj7: 'M7', dom7: '7', m7: 'm7', m7b5: 'ø' };
+  function mapaCalor(est) {
+    const fila = (titulo, prefijo, datos, corta) => ({ titulo, celdas: datos.map(d => {
+      const i = est.items[prefijo + ':' + d.id];
+      return { id: d.id, rotulo: d.nombre, corta: corta ? corta[d.id] : d.id, v: i ? i.v : 0, acierto: i && i.v ? i.a / i.v : null };
+    }) });
+    return [fila('Intervalos que suben', 'ia', INTERVALOS), fila('Intervalos que bajan', 'id', INTERVALOS), fila('Intervalos a la vez', 'ih', INTERVALOS), fila('Acordes', 'ac', ACORDES, CORTA_ACORDE)];
+  }
   // Los más lentos: ejercicios con 3 o más intentos, por tiempo medio de respuesta.
   function lentos(est, max = 5) {
     return Object.entries(est.items).filter(([, i]) => i.v >= 3 && i.ms > 0).sort((x, y) => y[1].ms / y[1].v - x[1].ms / x[1].v).slice(0, max)
@@ -347,6 +356,6 @@
   }
 
   const api = { LETRAS, PC, CLAVES, TEMAS, NIVELES_SOL, NIVELES_FA, NOMBRES_PC, nota, indice, deIndice, midi, nombre, bonito,
-    elegirTemaDiario, resumenSemana, debiles, lentos, posicion, notaEnPos, nombreMidi, INTERVALOS, ACORDES, NIVELES_TONALIDAD, POS_ARMADURA, tonica, nombreTon, nombreLargo, altEnArmadura, gradoDeEscala, textoAlt, letrasAlt, rotulo, svgArmadura, estadisticas, precision, racha, peso, candidatos, crearPregunta, comprobar, botones, svgPentagrama, svgAcorde, svgTeclado };
+    elegirTemaDiario, resumenSemana, debiles, lentos, mapaCalor, posicion, notaEnPos, nombreMidi, INTERVALOS, ACORDES, NIVELES_TONALIDAD, POS_ARMADURA, tonica, nombreTon, nombreLargo, altEnArmadura, gradoDeEscala, textoAlt, letrasAlt, rotulo, svgArmadura, estadisticas, precision, racha, peso, candidatos, crearPregunta, comprobar, botones, svgPentagrama, svgAcorde, svgTeclado };
   raiz.Notacion = api;
 })(typeof window !== 'undefined' ? window : globalThis);

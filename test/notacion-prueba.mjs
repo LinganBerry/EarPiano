@@ -385,3 +385,14 @@ test('sesión diaria: un tema con ejercicios vencidos sale más que sin repaso',
   const sin = contar(base), con = contar({ ...base, repaso });
   assert.ok(con > 1.25 * sin, `con repaso=${con} sin=${sin}`);
 });
+
+test('mapa de calor: una fila por tipo y una celda por intervalo o acorde, null si no hay datos', () => {
+  const est = N.estadisticas([{ id: 'a', t: '2026-11-20T10:00:00Z', q: [['ia:3m', 1, 1000], ['ia:3m', 1, 1000], ['ia:3m', 1, 1000], ['ac:menor', 1, 1000], ['ac:menor', 0, 1000]] }]);
+  const m = N.mapaCalor(est);
+  assert.deepEqual(Array.from(m, f => f.titulo), ['Intervalos que suben', 'Intervalos que bajan', 'Intervalos a la vez', 'Acordes']);
+  assert.deepEqual(Array.from(m, f => f.celdas.length), [12, 12, 12, 8]);
+  const c = (f, id) => m[f].celdas.find(x => x.id === id);
+  assert.equal(c(0, '3m').acierto, 1); assert.equal(c(0, '3m').v, 3);
+  assert.equal(c(0, '2m').acierto, null); assert.equal(c(1, '3m').acierto, null);
+  assert.equal(c(3, 'menor').acierto, 0.5); assert.equal(c(3, 'menor').corta, 'm');
+});

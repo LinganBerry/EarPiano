@@ -810,3 +810,24 @@ body.presentando { overflow: hidden; }
 .rr-acciones button { flex: 1; min-height: 46px; }
 .rr-acciones button:not(.primario) { border: 1px solid var(--borde, var(--line)); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .rr-suma-fila .a { font-size: .85rem; }
+
+/* Mapa de calor de intervalos y acordes (Estadísticas) */
+.mc-fila { margin: .5rem 0 .9rem; }
+.mc-titulo { margin: 0 0 .35rem; font-size: .85rem; color: var(--muted); }
+.mc-celdas { display: grid; gap: 3px; }
+.mc-celda { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.mc-cuadro { display: block; width: 100%; height: 1.7rem; border-radius: 6px; }
+.mc-rot { font-size: .68rem; color: var(--muted); line-height: 1; white-space: nowrap; }
+
+/* Dictado rítmico */
+.rd-rejilla { display: flex; flex-direction: column; gap: .7rem; margin: .8rem 0; }
+.rd-compas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; }
+.rd-compas.rd-denso { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: .7rem; }
+.rd-tiempo { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.rd-num { font-size: .72rem; color: var(--muted); text-align: left; padding-left: .15rem; }
+.rd-celdas { display: flex; gap: 3px; }
+.rd-celda { flex: 1; min-width: 0; min-height: 3rem; padding: 0; border-radius: 10px; border: 1.5px solid var(--borde); background: var(--fila); }
+.rd-celda[aria-pressed=true], .rd-celda.golpe { background: var(--accent); border-color: var(--accent); }
+.rd-fija { min-height: 2rem; display: block; }
+.rd-celda.mal { outline: 2px solid var(--peligro); outline-offset: 1px; }
+

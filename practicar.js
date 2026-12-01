@@ -180,6 +180,7 @@
       el('button', { type: 'button', className: 'primario', id: idBtn, onclick: fn }, textoBtn));
     const filasRetos = [
       window.Reconocer && window.Reconocer.abrir ? fila('pr-reconocer', 'Reconocer acordes', 'Ves el acorde en el piano (con inversiones) y dices cuál es.', 'Abrir', 'pr-reconocer-ir', pintarReconocer) : null,
+      window.Ritmo && window.Ritmo.abrir ? fila('pr-ritmo', 'Dictado rítmico', 'Escuchas un ritmo y lo escribes en una cuadrícula. Con sonido.', 'Abrir', 'pr-ritmo-ir', pintarRitmo) : null,
       window.Progresiones && window.Progresiones.abrir ? fila('pr-progs', 'Progresiones', 'De tus canciones, en números romanos.', 'Abrir', 'pr-progs-ir', pintarProgresiones) : null,
       window.Escalas && window.Escalas.abrir ? fila('pr-escalas', 'Escalas y modos', 'Una escala o un modo en una tónica al azar.', 'Abrir', 'pr-escalas-ir', pintarEscalas) : null
     ].filter(Boolean);
@@ -200,7 +201,7 @@
         el('button', { type: 'button', id: 'pr-stats-ir', onclick: () => pintarEstadisticas() }, 'Estadísticas')));
     caja.replaceChildren(barra(el('button', { type: 'button', title: 'Volver (Esc)', onclick: () => history.back() }, '← Volver'), 'Practicar'),
       el('div', { className: 'ccuerpo' }, el('section', { id: 'pr-hoy' }, el('h2', { className: 'pr-grupo' }, 'Hoy'), estado, diaria, repaso),
-        grupo('Retos', 'pr-g-retos', filasRetos, 'Tócalos en tu piano y compruébalos. Sin sonido ni internet.'), grupo('Herramientas', 'pr-g-herr', filasHerr),
+        grupo('Retos', 'pr-g-retos', filasRetos, 'Tócalos en tu piano y compruébalos.'), grupo('Herramientas', 'pr-g-herr', filasHerr),
         temas));
     caja.scrollTop = yVuelta;
   }
@@ -216,6 +217,12 @@
     clearTimeout(temporizador); ses = null; mod = 0; pantalla = 'retos'; modRetos = window.Escalas;
     window.RepertorioAudio?.detener();
     window.Escalas.abrir(caja, pintarInicio);
+  }
+  function pintarRitmo() {
+    dejarInicio();
+    clearTimeout(temporizador); ses = null; mod = 0; pantalla = 'retos'; modRetos = window.Ritmo;
+    window.RepertorioAudio?.detener();
+    window.Ritmo.abrir(caja, pintarInicio);
   }
   function pintarReconocer() {
     dejarInicio();
@@ -285,6 +292,53 @@
     return el('div', { className: 'parte' }, el('h3', {}, 'Acordes, progresiones y escalas'),
       el('p', { className: 'pr-datos' }, el('b', {}, 'Hoy: '), (d[hoy()] || 0) + ' preguntas · ', el('b', {}, '7 días: '), sem + ' preguntas'));
   }
+  // Mapa de calor: un cuadro por intervalo o acorde; verde = lo dominas, amarillo = regular, rojo = lo que más fallas, gris = sin datos.
+  function mapaCalorUI(est) {
+    const filas = N.mapaCalor(est).filter(f => f.celdas.some(c => c.v > 0));
+    if (!filas.length) return null;
+    return el('div', { className: 'parte', id: 'pr-mapa' }, el('h3', {}, 'Mapa de calor'),
+      ...filas.map(f => el('div', { className: 'mc-fila' }, el('p', { className: 'mc-titulo' }, f.titulo),
+        el('div', { className: 'mc-celdas', style: 'grid-template-columns:repeat(' + f.celdas.length + ',minmax(0,1fr))' }, ...f.celdas.map(c =>
+          el('div', { className: 'mc-celda', title: c.rotulo + ': ' + (c.v ? pct(c.acierto) + ' en ' + c.v + ' intentos' : 'sin datos'), 'aria-label': c.rotulo + ': ' + (c.v ? pct(c.acierto) : 'sin datos') },
+            el('span', { className: 'mc-cuadro', style: 'background:' + colorPct(c.acierto) + (c.v ? '' : ';opacity:.5') }), el('span', { className: 'mc-rot' }, c.corta)))))),
+      el('p', { className: 'a' }, 'Verde: lo dominas · amarillo: regular · rojo: lo que más fallas · gris: aún sin datos.'));
+  }
+  // Copia del progreso: un archivo .json con tus sesiones y estadísticas de este dispositivo. Importar solo suma lo que falte.
+  let avisoCopia = '';
+  function descargarProgreso() {
+    const L = window.RepertorioLocal; if (!L.copiaProgreso) return;
+    const copia = L.copiaProgreso(), nombre = 'earpiano-progreso-' + hoy() + '.json';
+    const url = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' }));
+    const a = el('a', { href: url, download: nombre }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    const m = document.getElementById('pr-copia-msg'); if (m) m.textContent = 'Listo: ' + nombre;
+  }
+  async function importarProgreso(archivo) {
+    const L = window.RepertorioLocal;
+    try {
+      const r = L.leerCopiaProgreso(await archivo.text());
+      if (!r.ok) avisoCopia = r.motivo;
+      else {
+        const res = L.restaurarProgreso(r.datos), c = leer(GUARDADO);
+        if (c && typeof c === 'object') {
+          datos.servidor = Array.isArray(c.servidor) ? c.servidor.filter(esSesion) : datos.servidor;
+          datos.pend = Array.isArray(c.pend) ? c.pend.filter(esSesion) : datos.pend;
+        }
+        avisoCopia = res.puso.length ? `Importado: ${res.sesionesNuevas} sesiones nuevas y ${res.puso.length} conjuntos de datos actualizados.` : 'No había nada nuevo que sumar: ya lo tenías todo.';
+        if (res.sesionesNuevas && token()) sincronizar();
+      }
+    } catch (e) { avisoCopia = 'No se pudo leer ese archivo.'; }
+    pintarEstadisticas();
+  }
+  function tarjetaCopia() {
+    const L = window.RepertorioLocal; if (!L.copiaProgreso) return null;
+    const archivo = el('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importarProgreso(f); } });
+    const nota = avisoCopia; avisoCopia = '';
+    return el('div', { className: 'parte', id: 'pr-copia' }, el('h3', {}, 'Copia de tu progreso'),
+      el('p', { className: 'a' }, 'Un archivo con tus sesiones y estadísticas de este dispositivo. Importar suma lo que falte y no borra nada.'),
+      el('p', {}, el('button', { type: 'button', id: 'pr-copia-bajar', onclick: descargarProgreso }, 'Descargar copia'), ' ',
+        el('button', { type: 'button', id: 'pr-copia-subir', onclick: () => archivo.click() }, 'Importar copia'), archivo),
+      el('p', { className: 'a', id: 'pr-copia-msg', 'aria-live': 'polite' }, nota));
+  }
   function pintarEstadisticas() {
     dejarInicio();
     clearTimeout(temporizador); ses = null; pantalla = 'estadisticas'; window.RepertorioAudio?.detener();
@@ -303,8 +357,10 @@
         total ? el('div', { className: 'est-resumen' }, tarjeta(semana[semana.length - 1].n, 'hoy'), tarjeta(sumaSemana, '7 días'), tarjeta(pct(aciertos / total), 'aciertos'), tarjeta(seguidos, seguidos === 1 ? 'día seguido' : 'días seguidos')) : null,
         total ? el('div', { className: 'parte' }, el('h3', {}, 'Últimos 7 días'), barrasSemana(semana)) : null,
         filas.length ? el('div', { className: 'parte' }, el('h3', {}, 'Por tema'), ...filas.map(x => medidorTema(x, est))) : null,
+        mapaCalorUI(est),
         deb.length ? el('div', { className: 'parte' }, el('h3', {}, 'Puntos débiles'), el('div', { className: 'chips' }, ...deb.map(d => el('span', { className: 'chip' }, el('b', {}, d.rotulo), el('i', { className: 'rom' }, pct(d.acierto) + ' · ' + d.intentos + ' int.'))))) : null,
         len.length ? el('div', { className: 'parte' }, el('h3', {}, 'Los más lentos'), el('div', { className: 'chips' }, ...len.map(d => el('span', { className: 'chip' }, el('b', {}, d.rotulo), el('i', { className: 'rom' }, d.seg + ' s'))))) : null,
+        tarjetaCopia(),
         el('p', {}, el('button', { type: 'button', className: 'primario', onclick: () => empezarDiaria() }, 'Empezar sesión diaria · ' + CFG.minutos + ' min'))));
     $('pr-stats').focus(); caja.scrollTop = 0;
   }
