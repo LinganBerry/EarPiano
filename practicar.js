@@ -186,6 +186,7 @@
     ].filter(Boolean);
     const prep = window.Preparar && window.Preparar.tarjeta ? window.Preparar.tarjeta() : null;
     const filasHerr = [
+      window.Digitacion && window.Digitacion.abrir ? fila('pr-dig', 'Digitación de escalas', 'Los dedos de cada mano en las 24 escalas, nota por nota.', 'Abrir', 'pr-dig-ir', pintarDigitacion) : null,
       window.Rearmonizar && window.Rearmonizar.abrir ? fila('pr-rearm', 'Rearmonizar', 'Ideas para adornar tus canciones, por niveles.', 'Abrir', 'pr-rearm-ir', pintarRearmonizar) : null,
       window.RepertorioTimer ? fila('pr-timer', 'TimerPiano', textoTimer(), 'Abrir', 'pr-timer-ir', () => window.RepertorioTimer.abrir()) : null,
       prep
@@ -207,6 +208,11 @@
   }
 
   // --- estadísticas ---
+  function pintarDigitacion() {
+    dejarInicio();
+    clearTimeout(temporizador); ses = null; mod = 0; pantalla = 'retos'; modRetos = window.Digitacion;
+    window.Digitacion.abrir(caja, pintarInicio);
+  }
   function pintarRearmonizar() {
     dejarInicio();
     clearTimeout(temporizador); ses = null; mod = 0; pantalla = 'retos'; modRetos = window.Rearmonizar;

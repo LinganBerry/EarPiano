@@ -1,6 +1,6 @@
 {
   "name": "EarPiano",
-  "short_name": "Acordes",
+  "short_name": "EarPiano",
   "description": "Repertorio de canciones con acordes, tonos y partes, y teoría musical.",
   "lang": "es",
   "start_url": "/",

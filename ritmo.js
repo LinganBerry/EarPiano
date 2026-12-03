@@ -1,53 +1,134 @@
-// Dictado rítmico: suena un compás de cuenta y luego un ritmo; lo escribes en una cuadrícula (un cuadro por cada golpe posible, los silencios se dejan vacíos).
-// Un ritmo que fallas vuelve a salir 3 preguntas después (una vez). La lógica (crear ritmos, comprobar, calendario de sonidos) no usa el DOM ni el audio y se prueba en test/.
-// La pantalla se abre desde Practicar (Practicar llama a abrir() y a atras(), igual que con Reconocer acordes).
+// Dictado rítmico: suena un compás de cuenta y luego un ritmo de un compás (4/4); eliges entre 4 ritmos escritos con figuras musicales cuál escuchaste.
+// Las opciones se parecen entre sí (cambian uno o dos pulsos), como en un dictado de verdad. Un ritmo que fallas vuelve a salir 3 preguntas después (una vez).
+// Las figuras (negras, corcheas, semicorcheas, puntillos y silencios) se dibujan con la fuente musical Bravura (vendor/atril-ritmo.woff2, licencia OFL).
+// La lógica (crear ritmos y opciones, calendario de sonidos, dibujo) no usa el audio y se prueba en test/. La pantalla se abre desde Practicar.
 (function (raiz) {
   'use strict';
-  const TIEMPOS = 4;                      // compás de 4/4
+  const TIEMPOS = 4;
+  // Cada celda es lo que ocupa UN pulso (negra): lista de [duración en semicorcheas, es silencio]. Siempre suman 4.
+  const CELDAS = {
+    Q: { items: [[4, 0]], texto: 'negra' },
+    R: { items: [[4, 1]], texto: 'silencio de negra' },
+    EE: { items: [[2, 0], [2, 0]], texto: 'dos corcheas' },
+    ER: { items: [[2, 0], [2, 1]], texto: 'corchea y silencio de corchea' },
+    RE: { items: [[2, 1], [2, 0]], texto: 'silencio de corchea y corchea' },
+    SSSS: { items: [[1, 0], [1, 0], [1, 0], [1, 0]], texto: 'cuatro semicorcheas' },
+    ESS: { items: [[2, 0], [1, 0], [1, 0]], texto: 'corchea y dos semicorcheas' },
+    SSE: { items: [[1, 0], [1, 0], [2, 0]], texto: 'dos semicorcheas y corchea' },
+    DOT: { items: [[3, 0], [1, 0]], texto: 'corchea con puntillo y semicorchea' },
+    SES: { items: [[1, 0], [2, 0], [1, 0]], texto: 'semicorchea, corchea y semicorchea' }
+  };
   const NIVELES = [
-    { id: 1, nombre: 'Negras y silencios', compases: 2, porTiempo: 1, prob: 0.72 },
-    { id: 2, nombre: 'Corcheas', compases: 1, porTiempo: 2, prob: 0.62 },
-    { id: 3, nombre: 'Corcheas, dos compases', compases: 2, porTiempo: 2, prob: 0.6 },
-    { id: 4, nombre: 'Semicorcheas', compases: 1, porTiempo: 4, prob: 0.55 }
+    { id: 1, nombre: 'Negras y silencios', nuevas: ['Q', 'R'] },
+    { id: 2, nombre: 'Corcheas', nuevas: ['EE', 'ER', 'RE'] },
+    { id: 3, nombre: 'Semicorcheas', nuevas: ['SSSS', 'ESS', 'SSE'] },
+    { id: 4, nombre: 'Puntillos y síncopas', nuevas: ['DOT', 'SES'] }
   ];
   const nivelDe = id => NIVELES.find(n => n.id === id) || NIVELES[0];
-  const celdasDe = n => n.compases * TIEMPOS * n.porTiempo;
+  const pool = nivel => NIVELES.filter(n => n.id <= nivelDe(nivel).id).flatMap(n => n.nuevas);
+  const sinSilencioAlInicio = k => !CELDAS[k].items[0][1];
+  const elegir = (lista, azar) => lista[Math.min(lista.length - 1, Math.floor(azar() * lista.length))];
 
-  /** Un ritmo al azar: la primera celda siempre suena (así se sabe dónde empieza) y ni muy vacío ni muy lleno. evitar = clave del anterior. */
+  /** Una malla de 16 semicorchas (1 = suena un golpe) para el calendario de sonidos. */
+  function malla(beats) {
+    const m = Array(TIEMPOS * 4).fill(0);
+    beats.forEach((k, b) => { let u = 0; for (const [dur, silencio] of CELDAS[k].items) { if (!silencio) m[b * 4 + u] = 1; u += dur; } });
+    return m;
+  }
+  const hacer = (nivel, beats) => ({ nivel, beats, clave: beats.join('|'), celdas: malla(beats), porTiempo: 4, compases: 1 });
+  const golpes = beats => beats.reduce((n, k) => n + CELDAS[k].items.filter(x => !x[1]).length, 0);
+  const describir = patron => patron.beats.map(k => CELDAS[k].texto).join(', ');
+
+  /** Un ritmo al azar: empieza con sonido, tiene al menos 3 golpes, no es el mismo pulso cuatro veces y trae algo del nivel actual. */
   function crearPatron(nivel, azar = Math.random, evitar = null) {
-    const N = nivelDe(nivel), n = celdasDe(N);
-    const hacer = celdas => ({ nivel: N.id, clave: celdas.join(''), celdas, porTiempo: N.porTiempo, compases: N.compases });
-    for (let intento = 0; intento < 60; intento++) {
-      const celdas = Array.from({ length: n }, (_, i) => (i === 0 || azar() < N.prob ? 1 : 0));
-      const golpes = celdas.reduce((s, x) => s + x, 0);
-      if (golpes < Math.ceil(n * 0.4) || golpes > Math.floor(n * 0.85) || celdas.join('') === evitar) continue;
-      return hacer(celdas);
+    const N = nivelDe(nivel), pl = pool(N.id);
+    for (let intento = 0; intento < 80; intento++) {
+      const b = Array.from({ length: TIEMPOS }, (_, i) => elegir(i === 0 ? pl.filter(sinSilencioAlInicio) : pl, azar));
+      if (N.id > 1 && !b.some(k => N.nuevas.includes(k))) continue;
+      if (b.every(k => k === b[0]) || golpes(b) < 3 || b.join('|') === evitar) continue;
+      return hacer(N.id, b);
     }
-    return hacer(Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 1 : 0)));
+    return hacer(N.id, ['Q', 'Q', 'R', 'Q']);
   }
+  const barajar = (lista, azar) => { const a = lista.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-  /** respuesta: lista de 0/1 del mismo largo. Devuelve { bien, fallos: [posiciones distintas], celdasBien }. */
-  function comprobar(patron, respuesta) {
-    const fallos = [];
-    for (let i = 0; i < patron.celdas.length; i++) if ((respuesta && respuesta[i] ? 1 : 0) !== patron.celdas[i]) fallos.push(i);
-    return { bien: fallos.length === 0, fallos, celdasBien: patron.celdas.length - fallos.length };
+  /** La pregunta: el ritmo que suena y 4 opciones (la correcta y 3 que cambian uno o dos pulsos). correcta = posición de la buena en opciones. */
+  function crearPregunta(nivel, azar = Math.random, evitar = null) {
+    const buena = crearPatron(nivel, azar, evitar), pl = pool(nivel), vistos = new Set([buena.clave]), ops = [buena];
+    for (let intento = 0; ops.length < 4 && intento < 300; intento++) {
+      const b = buena.beats.slice(), cambios = 1 + (azar() < 0.4 ? 1 : 0);
+      for (let c = 0; c < cambios; c++) {
+        const i = Math.min(TIEMPOS - 1, Math.floor(azar() * TIEMPOS));
+        const otras = pl.filter(k => k !== b[i] && (i > 0 || sinSilencioAlInicio(k)));
+        if (otras.length) b[i] = elegir(otras, azar);
+      }
+      const clave = b.join('|');
+      if (vistos.has(clave) || golpes(b) < 3) continue;
+      vistos.add(clave); ops.push(hacer(buena.nivel, b));
+    }
+    const opciones = barajar(ops, azar);
+    return { nivel: buena.nivel, patron: buena, opciones, correcta: opciones.indexOf(buena) };
   }
+  /** Pulsos (empezando en 1) en que dos ritmos son distintos. */
+  const diferencias = (a, b) => a.beats.map((k, i) => (k !== b.beats[i] ? i + 1 : 0)).filter(Boolean);
 
-  /** Qué suena y cuándo (en segundos desde el inicio): un compás de cuenta, luego el ritmo, con un pulso suave opcional en cada tiempo. */
+  /** Qué suena y cuándo (segundos desde el inicio): un compás de cuenta, luego el ritmo, con un pulso suave opcional. */
   function horario(patron, bpm, conPulso) {
     const tiempo = 60 / bpm, celda = tiempo / patron.porTiempo, eventos = [];
     for (let b = 0; b < TIEMPOS; b++) eventos.push({ t: b * tiempo, tipo: 'entrada', acento: b === 0 });
-    const ini = TIEMPOS * tiempo, tiemposTotal = patron.compases * TIEMPOS;
-    if (conPulso) for (let b = 0; b < tiemposTotal; b++) eventos.push({ t: ini + b * tiempo, tipo: 'pulso', acento: b % TIEMPOS === 0 });
+    const ini = TIEMPOS * tiempo, total = patron.compases * TIEMPOS;
+    if (conPulso) for (let b = 0; b < total; b++) eventos.push({ t: ini + b * tiempo, tipo: 'pulso', acento: b % TIEMPOS === 0 });
     patron.celdas.forEach((g, i) => { if (g) eventos.push({ t: ini + i * celda, tipo: 'golpe', acento: false }); });
-    return { eventos: eventos.sort((a, b) => a.t - b.t), duracion: ini + tiemposTotal * tiempo };
+    return { eventos: eventos.sort((a, b) => a.t - b.t), duracion: ini + total * tiempo };
   }
 
-  /** La siguiente pregunta. ses = { nivel, i (preguntas hechas), pendientes: [{ patron, desde }], previo }. Lo fallado vuelve 3 preguntas después. */
+  /** La siguiente pregunta. ses = { nivel, i (preguntas hechas), pendientes: [{ pregunta, desde }], previo }. Lo fallado vuelve 3 preguntas después. */
   function siguiente(ses, azar = Math.random) {
     const p = ses.pendientes[0];
-    if (p && ses.i - p.desde >= 3) { ses.pendientes.shift(); return { patron: p.patron, repetido: true }; }
-    return { patron: crearPatron(ses.nivel, azar, ses.previo), repetido: false };
+    if (p && ses.i - p.desde >= 3) { ses.pendientes.shift(); return { pregunta: p.pregunta, repetido: true }; }
+    return { pregunta: crearPregunta(ses.nivel, azar, ses.previo), repetido: false };
+  }
+
+  /** El compás dibujado como SVG (usa color actual del texto). Figuras con la fuente "Atril Ritmo": cabeza E0A4, silencios E4E5/E4E6/E4E7, corchetes E240/E242, puntillo E1E7. */
+  function svgPatron(patron) {
+    const sp = 10.5, fs = sp * 4, x0 = 8, y = 52, top = y - 3.5 * sp, headW = 1.18 * sp, stemW = 0.12 * sp;
+    // Los pulsos con semicorcheas llevan más espacio para que las cabezas no se amontonen.
+    const anchoDe = k => (CELDAS[k].items.some(x => x[0] === 1) ? 88 : 58);
+    const xs = []; let acum = x0; for (const k of patron.beats) { xs.push(acum); acum += anchoDe(k); }
+    const fin = acum, ancho = fin + x0;
+    const f = n => Math.round(n * 100) / 100;
+    const glifo = (cp, x, yy) => '<text class="rd-g" x="' + f(x) + '" y="' + f(yy) + '" font-size="' + f(fs) + '">&#x' + cp.toString(16).toUpperCase() + ';</text>';
+    const rect = (x, yy, w, h) => '<rect x="' + f(x) + '" y="' + f(yy) + '" width="' + f(w) + '" height="' + f(h) + '"/>';
+    const viga = (xa, xb, yy) => '<polygon points="' + [xa, yy, xb, yy, xb, yy + 0.5 * sp, xa, yy + 0.5 * sp].map(f).join(' ') + '"/>';
+    let s = '<svg class="rd-pauta" viewBox="0 0 ' + ancho + ' 92" focusable="false" aria-hidden="true">';
+    s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + fin + '" y2="' + y + '" stroke="currentColor" stroke-width="1.3"/>';
+    for (const bx of [x0, fin]) s += '<line x1="' + bx + '" y1="' + f(y - 1.6 * sp) + '" x2="' + bx + '" y2="' + f(y + 1.6 * sp) + '" stroke="currentColor" stroke-width="1.6"/>';
+    s += '<g fill="currentColor">';
+    patron.beats.forEach((k, b) => {
+      let pos = 0; const notas = [];
+      for (const [dur, silencio] of CELDAS[k].items) {
+        const w = anchoDe(k), nx = xs[b] + 0.22 * w + (pos / 4) * w * 0.66;
+        if (silencio) s += glifo({ 4: 0xE4E5, 2: 0xE4E6, 1: 0xE4E7 }[dur], nx, y);
+        else {
+          const sx = nx + headW - stemW;
+          s += glifo(0xE0A4, nx, y) + rect(sx, top, stemW, y - 0.17 * sp - top);
+          if (dur === 3) s += glifo(0xE1E7, nx + headW + 0.45 * sp, y - 0.5 * sp);
+          notas.push({ sx, dur });
+        }
+        pos += dur;
+      }
+      const unidas = notas.filter(n => n.dur < 4);
+      if (unidas.length >= 2) {
+        s += viga(unidas[0].sx, unidas[unidas.length - 1].sx + stemW, top);
+        unidas.forEach((n, i) => {
+          if (n.dur !== 1) return;
+          const sig = unidas[i + 1], prv = unidas[i - 1], y2 = top + 0.75 * sp;
+          if (sig && sig.dur === 1) s += viga(n.sx, sig.sx + stemW, y2);
+          else if (!(prv && prv.dur === 1)) s += prv ? viga(n.sx - 1.1 * sp, n.sx + stemW, y2) : viga(n.sx, n.sx + 1.1 * sp, y2);
+        });
+      } else if (unidas.length === 1) s += glifo(unidas[0].dur >= 2 ? 0xE240 : 0xE242, unidas[0].sx, top);
+    });
+    return s + '</g></svg>';
   }
 
   // --- estadísticas (solo para este ejercicio): una línea por sesión ---
@@ -55,7 +136,7 @@
   const entero = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
   function limpiar(x) {
     const sesiones = [];
-    for (const s of (x && Array.isArray(x.sesiones) ? x.sesiones : [])) {
+    for (const s of x && Array.isArray(x.sesiones) ? x.sesiones : []) {
       if (s && typeof s.f === 'string' && FECHA.test(s.f) && entero(s.nivel, 1, NIVELES.length) && entero(s.n, 1, 1000) && entero(s.a, 0, s.n)) sesiones.push({ f: s.f, nivel: s.nivel, n: s.n, a: s.a });
     }
     return { sesiones: sesiones.slice(-120) };
@@ -67,7 +148,7 @@
     return { sesiones: est.sesiones.length, n, a, por };
   }
 
-  const api = { TIEMPOS, NIVELES, nivelDe, celdasDe, crearPatron, comprobar, horario, siguiente, limpiar, registrar, resumen };
+  const api = { TIEMPOS, CELDAS, NIVELES, nivelDe, pool, crearPatron, crearPregunta, diferencias, describir, horario, siguiente, svgPatron, limpiar, registrar, resumen };
   raiz.Ritmo = api;
   if (typeof document === 'undefined' || !raiz.RepertorioLocal) return;
 
@@ -114,7 +195,7 @@
   }
   addEventListener('visibilitychange', () => { if (document.hidden) parar(); });
 
-  const barra = (izq, centro) => el('div', { className: 'cbarra' }, izq, el('span', { className: 'ctitulo' }, centro));
+  const barra = (izq, centro) => el('div', { className: 'cbarra' }, izq, el('span', { className: 'ctitulo visto' }, centro));
   const atrasBtn = (texto, titulo = 'Salir') => el('button', { type: 'button', title: titulo, onclick: () => history.back() }, texto);
   const poner = (...hijos) => { caja.replaceChildren(...hijos); caja.scrollTop = 0; };
   const segmentos = s => el('div', { className: 'rt-avance' },
@@ -130,7 +211,8 @@
     poner(
       barra(el('button', { type: 'button', title: 'Volver a Practicar', onclick: () => { vista = 'fuera'; volverFn(); } }, '← Practicar'), 'Dictado rítmico'),
       el('div', { className: 'ccuerpo', 'data-ritmo': '1' },
-        el('p', {}, 'Escuchas un compás de cuenta y luego un ritmo. Escríbelo en la cuadrícula: cada cuadro es un golpe posible y los silencios se dejan vacíos. Necesita sonido.'),
+        el('h2', {}, 'Dictado rítmico'),
+        el('p', { className: 'a' }, 'Escuchas un compás de cuenta y luego un ritmo. Eliges cuál de los cuatro escritos era. Necesita sonido.'),
         el('div', { className: 'parte' }, el('h3', {}, 'Nivel'),
           el('div', { className: 'tg', rol: 'group', 'aria-label': 'Nivel' }, ...NIVELES.map(n => opcion('nivel', n.id, n.id + ' · ' + n.nombre)))),
         el('div', { className: 'parte' }, el('h3', {}, 'Tempo (pulsaciones por minuto)'),
@@ -144,78 +226,71 @@
   }
 
   function empezar(total) {
-    ses = { total, i: 0, hechas: [], pendientes: [], previo: null, patron: null, resp: [], fase: 'pregunta', tRevela: 0, repetido: false, res: null };
+    ses = { total, i: 0, hechas: [], pendientes: [], previo: null, q: null, fase: 'pregunta', elegida: -1, tRevela: 0, repetido: false };
     siguientePregunta();
   }
   function siguientePregunta() {
     if (ses.i >= ses.total) return resultado();
     const s = siguiente({ nivel: pref.nivel, i: ses.i, pendientes: ses.pendientes, previo: ses.previo });
-    ses.patron = s.patron; ses.repetido = s.repetido; ses.previo = s.patron.clave; ses.i++;
-    ses.fase = 'pregunta'; ses.res = null; ses.resp = Array(s.patron.celdas.length).fill(0); vista = 'sesion';
-    pintar(); escuchar();
+    ses.q = s.pregunta; ses.repetido = s.repetido; ses.previo = s.pregunta.patron.clave; ses.i++;
+    ses.fase = 'pregunta'; ses.elegida = -1; vista = 'sesion';
+    pintar(); escuchar(ses.q.patron);
   }
-  function escuchar() {
-    if (!ses || !ses.patron) return;
+  function escuchar(patron) {
+    if (!ses || !ses.q) return;
     const b = document.getElementById('rd-oir');
-    const ok = reproducir(ses.patron, pref.bpm, pref.pulso, () => { const x = document.getElementById('rd-oir'); if (x) { x.disabled = false; x.textContent = '▶ Otra vez'; } });
+    const ok = reproducir(patron || ses.q.patron, pref.bpm, pref.pulso, () => { const x = document.getElementById('rd-oir'); if (x) { x.disabled = false; x.textContent = ses.fase === 'pregunta' ? '▶ Otra vez' : '▶ Oír el correcto'; } });
     if (!ok) { const a = document.getElementById('rd-aviso'); if (a) a.textContent = 'Este navegador no puede reproducir sonido.'; return; }
     if (b) { b.disabled = true; b.textContent = 'Sonando…'; }
   }
-  function alternar(i) {
+  function elegir_(i) {
     if (!ses || ses.fase !== 'pregunta') return;
-    ses.resp[i] = ses.resp[i] ? 0 : 1;
-    const b = caja.querySelector(`[data-i="${i}"]`); if (b) b.setAttribute('aria-pressed', String(!!ses.resp[i]));
+    ses.elegida = i;
+    caja.querySelectorAll('.rd-op').forEach((b, k) => { b.setAttribute('aria-checked', String(k === i)); b.classList.toggle('sel', k === i); });
+    const c = document.getElementById('rd-comprobar'); if (c) c.disabled = false;
   }
   function revisar() {
-    if (!ses || ses.fase !== 'pregunta') return;
+    if (!ses || ses.fase !== 'pregunta' || ses.elegida < 0) return;
     parar();
-    ses.res = comprobar(ses.patron, ses.resp); ses.fase = 'revisado'; ses.tRevela = performance.now();
-    ses.hechas.push({ clave: ses.patron.clave, bien: ses.res.bien, repetido: ses.repetido });
-    if (!ses.res.bien && !ses.repetido) ses.pendientes.push({ patron: ses.patron, desde: ses.i });
+    const bien = ses.elegida === ses.q.correcta;
+    ses.fase = 'revisado'; ses.tRevela = performance.now();
+    ses.hechas.push({ clave: ses.q.patron.clave, bien, repetido: ses.repetido });
+    if (!bien && !ses.repetido) ses.pendientes.push({ pregunta: ses.q, desde: ses.i });
     if (raiz.RepertorioLocal.contarHoy) raiz.RepertorioLocal.contarHoy();
     pintar();
   }
   function avanzar() { if (!ses || ses.fase !== 'revisado' || performance.now() - ses.tRevela < GUARDIA) return; siguientePregunta(); }
 
-  // Un compás de la cuadrícula por fila; cada tiempo lleva su número y tantos cuadros como partes tenga.
-  function rejilla(p, celdaFn) {
-    const compases = [];
-    for (let c = 0; c < p.compases; c++) {
-      const tiempos = [];
-      for (let t = 0; t < TIEMPOS; t++) {
-        const celdas = [];
-        for (let s = 0; s < p.porTiempo; s++) celdas.push(celdaFn((c * TIEMPOS + t) * p.porTiempo + s, c, t, s));
-        tiempos.push(el('div', { className: 'rd-tiempo' }, el('span', { className: 'rd-num', 'aria-hidden': 'true' }, String(t + 1)), el('div', { className: 'rd-celdas' }, ...celdas)));
-      }
-      compases.push(el('div', { className: 'rd-compas' + (p.porTiempo === 4 ? ' rd-denso' : '') }, ...tiempos));
-    }
-    return el('div', { className: 'rd-rejilla' }, ...compases);
-  }
-  const fija = (celdas, malas) => p => rejilla(p, i => el('span', { className: 'rd-celda rd-fija' + (celdas[i] ? ' golpe' : '') + (malas && malas.includes(i) ? ' mal' : ''), 'aria-hidden': 'true' }));
-
   function pintar() {
-    const p = ses.patron, rev = ses.fase === 'revisado', ultimo = ses.i >= ses.total;
-    let cuerpo;
-    if (!rev) {
-      const entrada = rejilla(p, (i, c, t, s) => el('button', {
-        type: 'button', className: 'rd-celda', 'data-i': String(i), 'aria-pressed': String(!!ses.resp[i]),
-        'aria-label': `Compás ${c + 1}, tiempo ${t + 1}` + (p.porTiempo > 1 ? `, parte ${s + 1} de ${p.porTiempo}` : ''), onclick: () => alternar(i)
-      }));
-      cuerpo = [el('p', { className: 'a rc-q' }, ses.repetido ? 'Este lo fallaste antes. Escribe lo que oyes:' : 'Escribe lo que oyes: un cuadro marcado es un golpe.'), entrada,
-        el('p', { className: 'a', id: 'rd-aviso', 'aria-live': 'polite' }),
-        el('div', { className: 'rt-botones' }, el('button', { type: 'button', id: 'rd-oir', disabled: true, onclick: escuchar }, 'Sonando…'), ' ',
-          el('button', { type: 'button', className: 'primario', id: 'rd-comprobar', onclick: revisar }, 'Comprobar'))];
-    } else {
-      const ok = ses.res.bien, malas = ses.res.fallos;
-      cuerpo = [el('div', { className: 'parte rc-res', id: 'rd-res', 'aria-live': 'polite' },
-        el('p', { className: 'rc-veredicto ' + (ok ? 'bien' : 'mal'), id: 'rd-veredicto' }, ok ? 'Bien' : malas.length === 1 ? 'Casi: 1 cuadro distinto' : 'No era ese: ' + malas.length + ' cuadros distintos')),
-        el('p', { className: 'a' }, 'Lo que escribiste:'), fija(ses.resp, malas)(p),
-        ok ? null : [el('p', { className: 'a' }, 'Lo que sonó:'), fija(p.celdas, null)(p)],
-        el('div', { className: 'rt-botones' }, el('button', { type: 'button', id: 'rd-oir', onclick: escuchar }, '▶ Oír el correcto'), ' ',
-          el('button', { type: 'button', className: 'primario', id: 'rd-sig', onclick: avanzar }, ultimo ? 'Ver resultado' : 'Siguiente'))];
+    const q = ses.q, rev = ses.fase === 'revisado', ultimo = ses.i >= ses.total, bien = rev && ses.elegida === q.correcta;
+    const letra = i => 'ABCD'[i];
+    const opciones = q.opciones.map((o, i) => {
+      let estado = '';
+      if (!rev) estado = i === ses.elegida ? ' sel' : '';
+      else estado = i === q.correcta ? ' ok' : i === ses.elegida ? ' bad' : ' dim';
+      const b = el('button', { type: 'button', className: 'rd-op' + estado, rol: 'radio', 'aria-checked': String(!rev && i === ses.elegida), 'aria-label': 'Opción ' + letra(i) + ': ' + describir(o), disabled: rev, onclick: () => elegir_(i) },
+        el('span', { className: 'rd-letra', 'aria-hidden': 'true' }, letra(i)), el('span', { className: 'rd-pauta-caja' }), rev && estado.trim() === 'ok' ? el('span', { className: 'rd-tag' }, 'Sonó este') : null, rev && estado.trim() === 'bad' ? el('span', { className: 'rd-tag' }, 'Tu elección') : null);
+      b.querySelector('.rd-pauta-caja').innerHTML = svgPatron(o);
+      return b;
+    });
+    let pie;
+    if (!rev) pie = [el('p', { className: 'a', id: 'rd-aviso', 'aria-live': 'polite' }), el('p', {}, el('button', { type: 'button', className: 'primario rd-grande', id: 'rd-comprobar', disabled: ses.elegida < 0, onclick: revisar }, 'Comprobar'))];
+    else {
+      const dif = diferencias(q.opciones[ses.elegida], q.patron);
+      pie = [el('div', { className: 'rd-res', id: 'rd-res', 'aria-live': 'polite' },
+        el('p', { className: 'rc-veredicto ' + (bien ? 'bien' : 'mal'), id: 'rd-veredicto' }, bien ? 'Bien' : 'No era ese'),
+        bien ? null : el('p', { className: 'a' }, 'La diferencia está en el ' + (dif.length === 1 ? 'pulso ' + dif[0] : 'pulso ' + dif.slice(0, -1).join(', ') + ' y ' + dif[dif.length - 1]) + '.')),
+        el('div', { className: 'rt-botones' }, el('button', { type: 'button', id: 'rd-oir', onclick: () => escuchar(q.patron) }, '▶ Oír el correcto'),
+          bien ? null : el('button', { type: 'button', id: 'rd-oir-tuya', onclick: () => escuchar(q.opciones[ses.elegida]) }, 'Oír la tuya')),
+        el('p', {}, el('button', { type: 'button', className: 'primario rd-grande', id: 'rd-sig', onclick: avanzar }, ultimo ? 'Ver resultado' : 'Siguiente'))];
     }
-    poner(barra(atrasBtn('← Salir', 'Salir (Esc)'), `${ses.i} / ${ses.total}`), el('div', { className: 'ccuerpo pr-sesion', 'data-ritmo': '1' }, segmentos(ses), ...cuerpo));
-    const primero = caja.querySelector(rev ? '#rd-sig' : '.rd-celda'); if (primero) primero.focus({ preventScroll: true });
+    poner(barra(atrasBtn('← Salir', 'Salir (Esc)'), `${ses.i} / ${ses.total}`),
+      el('div', { className: 'ccuerpo pr-sesion rd', 'data-ritmo': '1' }, segmentos(ses),
+        el('h2', {}, ses.repetido && !rev ? 'Este lo fallaste antes' : '¿Cuál ritmo escuchaste?'),
+        el('p', { className: 'a' }, 'Compás de 4/4 · primero la cuenta y luego el ritmo'),
+        !rev && el('p', {}, el('button', { type: 'button', className: 'rd-oir', id: 'rd-oir', disabled: true, onclick: () => escuchar(), 'aria-label': 'Escuchar otra vez' }, 'Sonando…')),
+        el('div', { className: 'rd-ops', rol: 'radiogroup', 'aria-label': 'Ritmos posibles' }, ...opciones), ...pie));
+    const primero = caja.querySelector(rev ? '#rd-sig' : '.rd-op'); if (primero) primero.focus({ preventScroll: true });
   }
 
   function resultado() {

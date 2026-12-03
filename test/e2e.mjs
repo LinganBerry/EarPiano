@@ -1158,8 +1158,8 @@ test('TRANSPONER: un clic sube medio tono lo que se ve, sin tocar lo guardado, y
   assert.equal(acordes(), 'G D Em C');
   $('tr-mas').click(); $('tr-mas').click();
   assert.equal(acordes(), 'A E F#m D', 'dos clics = un tono arriba');
-  assert.match(caja.querySelector('.tonos').textContent, /A/);
-  assert.match(caja.querySelector('.transp-txt').textContent, /\+2/);
+  assert.match(caja.querySelector('#panel-tono .tono').textContent, /A/);
+  assert.match(caja.querySelector('#panel-tono .panel-info').textContent, /\+2/);
   assert.equal(JSON.parse(memoria.get('repertorio/canciones.json').texto).canciones[0].partes[0].prog, 'G D Em C', 'lo guardado no cambia');
   $('tr-original').click();
   assert.equal(acordes(), 'G D Em C');
@@ -1193,16 +1193,16 @@ test('METRÓNOMO: se ve solo si hay audio, suena, sube el tempo de 5 en 5 y se p
   await esperar(() => d.querySelectorAll('#lista .fila').length === 1, 'la canción');
   d.querySelector('#lista .fila .abrir').click();
   await esperar(() => !$('cancion').hidden, 'abrir');
-  assert.equal($('metro-bpm').textContent, '100 BPM');
+  assert.equal($('metro-bpm').textContent, '100');
   $('metro-mas').click(); $('metro-mas').click();
-  assert.equal($('metro-bpm').textContent, '110 BPM');
+  assert.equal($('metro-bpm').textContent, '110');
   $('metro-ini').click();
-  assert.equal($('metro-ini').textContent, '■ Parar'); assert.equal($('metro-ini').getAttribute('aria-pressed'), 'true');
+  assert.equal($('metro-ini').getAttribute('aria-label'), 'Parar el metrónomo'); assert.equal($('metro-ini').getAttribute('aria-pressed'), 'true');
   assert.ok(clics.length >= 1, 'programó el primer clic');
   $('tr-mas').click();   // cambiar el tono redibuja la pantalla: el metrónomo sigue sonando y el botón lo refleja
-  assert.equal($('metro-ini').textContent, '■ Parar');
+  assert.equal($('metro-ini').getAttribute('aria-pressed'), 'true');
   $('metro-ini').click();
-  assert.equal($('metro-ini').textContent, '▶ Metrónomo');
+  assert.equal($('metro-ini').getAttribute('aria-pressed'), 'false'); assert.equal($('metro-ini').getAttribute('aria-label'), 'Iniciar el metrónomo');
   assert.equal(w.localStorage.getItem('repertorio-metronomo-bpm'), '110');
   sinErrores(n);
 });

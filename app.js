@@ -151,6 +151,8 @@
   let zoom = Math.min(1.9, Math.max(ZMIN, Number(leer('repertorio-zoom', 1)) || 1));
   let actual = null, ultima = null, orden = [];
   let transp = 0, transpDe = null, cTr = null;
+  let servicio = null;   // si abriste la canción desde un servicio (setlist): { nombre, items: [{ c, t }], alCambiar(i, t) }; el tono de cada canción se recuerda ahí
+  const norm12 = n => { n = ((Number(n) || 0) % 12 + 12) % 12; return n > 6 ? n - 12 : n; };
   const metro = window.Metronomo ? window.Metronomo.crear() : null;   // metrónomo: suena aunque cambies de canción; se para al cerrarla   // transposición: solo cambia lo que se ve, nunca lo guardado
 
   // Pantalla encendida mientras la canción está abierta (si el navegador lo permite).
@@ -346,23 +348,32 @@
   let obsTitulo = null;
   function mostrar() {
     cerrarPresentar();
-    if (transpDe !== actual) { transpDe = actual; transp = 0; }   // otra canción: vuelve al tono original
+    if (transpDe !== actual) {   // otra canción: vuelve al tono original (o al que tenga guardado en el servicio)
+      transpDe = actual;
+      const i = servicio ? orden.indexOf(actual) : -1;
+      transp = i >= 0 && servicio.items[i] ? norm12(servicio.items[i].t) : 0;
+    }
     const orig = actual, c = window.Transponer ? window.Transponer.cancion(orig, transp) : orig, caja = $('cancion');
     cTr = c;
     const pintarMetro = () => {
-      const b = $('metro-ini'); if (b) { b.textContent = metro.sonando() ? '■ Parar' : '▶ Metrónomo'; b.setAttribute('aria-pressed', String(metro.sonando())); }
-      const t = $('metro-bpm'); if (t) t.textContent = metro.bpm() + ' BPM';
+      const b = $('metro-ini'); if (b) { b.setAttribute('aria-pressed', String(metro.sonando())); b.setAttribute('aria-label', metro.sonando() ? 'Parar el metrónomo' : 'Iniciar el metrónomo'); }
+      const t = $('metro-bpm'); if (t) t.textContent = String(metro.bpm());
       const h = $('metro-huecos'); if (h) h.setAttribute('aria-pressed', String(metro.huecos()));
     };
     const alternarMetro = () => { metro.alternar(); pintarMetro(); };
     const cambiarBpm = d => { metro.fijar(metro.bpm() + d); pintarMetro(); };
     const alternarHuecos = () => { metro.fijarHuecos(!metro.huecos()); pintarMetro(); };
-    const cambiarTr = d => { transp = ((transp + d) % 12 + 12) % 12; if (transp > 6) transp -= 12; mostrar(); };
+    const fijarTr = n => {
+      transp = norm12(n);
+      if (servicio) { const i = orden.indexOf(actual); if (i >= 0) { if (servicio.items[i]) servicio.items[i].t = transp; servicio.alCambiar(i, transp); } }   // el tono que dejes queda guardado para ese servicio
+      mostrar();
+    };
+    const cambiarTr = d => fijarTr(transp + d);
     const hoja = c.letra && window.Hoja ? window.Hoja.interpretar(c.letra) : [];
     const conHoja = hoja.length > 0, verLetra = conHoja && vistaLetra;
     const cambiarVista = letra => { vistaLetra = letra; const cu = caja.querySelector('.ccuerpo'); cu.classList.toggle('v-letra', letra); cu.classList.toggle('v-acordes', !letra); caja.querySelectorAll('.vistas button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'letra') === letra))); };
     const partes = (c.partes || []).filter(p => p.prog);
-    const pos = orden.indexOf(c);
+    const pos = orden.indexOf(orig);   // la canción original: `c` es una copia cuando está transpuesta y no está en la lista
     const enlace = /^https?:\/\//i.test(c.enlace || '') ? c.enlace : '';
     const cambiarAcordes = v => {
       vistaAcordes = v; guardar('repertorio-acordes-vista', v);
@@ -383,19 +394,25 @@
         desde.length > 0 && el('button', { type: 'button', className: 'volver-rel noimp', onclick: volverARelacionada }, '← Volver a «' + desde[desde.length - 1].titulo + '»'),
         el('h2', {}, c.titulo),
         el('p', { className: 'a' }, [c.artista, c.nota].filter(Boolean).join(' · ')),
-        el('p', { className: 'tonos' }, pastilla(c.tono)),
-        window.Transponer && c.tono && el('p', { className: 'noimp transp' },
-          el('button', { type: 'button', id: 'tr-menos', 'aria-label': 'Bajar medio tono', onclick: () => cambiarTr(-1) }, '−'),
-          el('span', { className: 'transp-txt' }, transp ? 'Transpuesta ' + (transp > 0 ? '+' : '') + transp : 'Transponer'),
-          el('button', { type: 'button', id: 'tr-mas', 'aria-label': 'Subir medio tono', onclick: () => cambiarTr(1) }, '+'),
-          transp !== 0 && el('button', { type: 'button', id: 'tr-original', onclick: () => { transp = 0; mostrar(); } }, 'Tono original')),
-        metro && window.Metronomo.hayAudio() && el('p', { className: 'noimp transp' },
-          el('button', { type: 'button', id: 'metro-ini', 'aria-pressed': String(metro.sonando()), onclick: alternarMetro }, metro.sonando() ? '■ Parar' : '▶ Metrónomo'),
-          el('button', { type: 'button', id: 'metro-menos', 'aria-label': 'Bajar 5 pulsaciones por minuto', onclick: () => cambiarBpm(-5) }, '−'),
-          el('span', { id: 'metro-bpm', className: 'transp-txt' }, metro.bpm() + ' BPM'),
-          el('button', { type: 'button', id: 'metro-mas', 'aria-label': 'Subir 5 pulsaciones por minuto', onclick: () => cambiarBpm(5) }, '+'),
-          el('button', { type: 'button', id: 'metro-huecos', 'aria-pressed': String(metro.huecos()), title: 'Silencia compases al azar para que sostengas el pulso tú. El primer tiempo de cada compás vuelve a sonar.', onclick: alternarHuecos }, 'Silencios')),
-        enlace && el('p', { className: 'noimp' }, el('a', { href: enlace, target: '_blank', rel: 'noopener noreferrer' }, 'Escuchar referencia ↗')),
+        !(window.Transponer && c.tono) && el('p', { className: 'tonos' }, pastilla(c.tono)),
+        window.Transponer && c.tono && el('div', { className: 'panel noimp', id: 'panel-tono' },
+          el('div', { className: 'panel-cab' }, el('span', { className: 'panel-rot' }, 'Tono'),
+            el('span', { className: 'panel-info' }, transp ? 'Original ' + orig.tono + ' · ' + (transp > 0 ? '+' : '') + transp : 'Tono original')),
+          el('div', { className: 'panel-fila' }, pastilla(c.tono),
+            el('div', { className: 'paso', rol: 'group', 'aria-label': 'Transponer' },
+              el('button', { type: 'button', id: 'tr-menos', 'aria-label': 'Bajar medio tono', onclick: () => cambiarTr(-1) }, '−'),
+              el('button', { type: 'button', id: 'tr-mas', 'aria-label': 'Subir medio tono', onclick: () => cambiarTr(1) }, '+')),
+            transp !== 0 && el('button', { type: 'button', className: 'mini', id: 'tr-original', 'aria-label': 'Volver al tono original', onclick: () => fijarTr(0) }, 'Original'))),
+        metro && window.Metronomo.hayAudio() && el('div', { className: 'panel noimp', id: 'panel-metro' },
+          el('div', { className: 'panel-cab' }, el('span', { className: 'panel-rot' }, 'Metrónomo'),
+            el('button', { type: 'button', className: 'mini', id: 'metro-huecos', 'aria-pressed': String(metro.huecos()), title: 'Silencia compases al azar para que sostengas el pulso tú. El primer tiempo de cada compás vuelve a sonar.', onclick: alternarHuecos }, 'Silencios')),
+          el('div', { className: 'panel-fila' },
+            el('button', { type: 'button', className: 'redondo', id: 'metro-ini', 'aria-pressed': String(metro.sonando()), 'aria-label': metro.sonando() ? 'Parar el metrónomo' : 'Iniciar el metrónomo', onclick: alternarMetro }),
+            el('div', { className: 'bpm' }, el('strong', { id: 'metro-bpm' }, String(metro.bpm())), el('small', {}, 'BPM')),
+            el('div', { className: 'paso', rol: 'group', 'aria-label': 'Tempo' },
+              el('button', { type: 'button', id: 'metro-menos', 'aria-label': 'Bajar 5 pulsaciones por minuto', onclick: () => cambiarBpm(-5) }, '−'),
+              el('button', { type: 'button', id: 'metro-mas', 'aria-label': 'Subir 5 pulsaciones por minuto', onclick: () => cambiarBpm(5) }, '+')))),
+        enlace && el('p', { className: 'noimp' }, el('a', { className: 'mini-enlace', href: enlace, target: '_blank', rel: 'noopener noreferrer' }, 'Escuchar referencia ↗')),
         conHoja && el('div', { className: 'pastillas vistas noimp', rol: 'group', 'aria-label': 'Vista de la canción' },
           el('button', { type: 'button', 'data-v': 'acordes', 'aria-pressed': String(!verLetra), onclick: () => cambiarVista(false) }, 'Acordes'),
           el('button', { type: 'button', 'data-v': 'letra', 'aria-pressed': String(verLetra), onclick: () => cambiarVista(true) }, 'Letra')),
@@ -410,7 +427,7 @@
         el('p', { className: 'noimp' }, el('button', { type: 'button', onclick: () => print() }, 'Imprimir'))),
       el('div', { className: 'cpie noimp' },
         el('button', { type: 'button', title: 'Anterior (←)', disabled: pos <= 0, onclick: () => irA(-1) }, '‹ Anterior'),
-        el('span', { className: 'pos' }, orden.length > 1 && pos >= 0 ? (pos + 1) + ' / ' + orden.length : ''),
+        el('span', { className: 'pos' }, orden.length > 1 && pos >= 0 ? (pos + 1) + ' / ' + orden.length : '', servicio && pos >= 0 && el('small', {}, servicio.nombre)),
         el('button', { type: 'button', title: 'Siguiente (→)', disabled: pos < 0 || pos >= orden.length - 1, onclick: () => irA(1) }, 'Siguiente ›')));
     if (obsTitulo) obsTitulo.disconnect();
     if ('IntersectionObserver' in window) {
@@ -457,7 +474,7 @@
   }
   function cerrarCancion() {
     cerrarPresentar();
-    actual = null; desde = [];
+    actual = null; desde = []; servicio = null;
     if (metro) metro.parar();
     $('cancion').hidden = true;
     document.body.classList.remove('fija');
@@ -527,7 +544,19 @@
     get data() { return data; },
     set data(d) { data = d; render(); },
     cerroCancionEn: -1e9,
-    acciones: null
+    alCargar: [],   // funciones que se avisan cuando llegan las canciones (las usa Servicios)
+    acciones: null,
+    // Abre la canción k de un servicio (setlist): Anterior/Siguiente siguen el orden del servicio y cada una abre en su tono guardado.
+    abrirServicio(srv, k, origen) {
+      if (!srv || !srv.items.length) return;
+      servicio = srv; origenFoco = origen || document.activeElement;
+      orden = srv.items.map(x => x.c); actual = ultima = orden[Math.max(0, Math.min(k || 0, orden.length - 1))];
+      transpDe = null; foco = -1; desde = [];
+      history.pushState({ cancion: true }, '');
+      mostrar();
+      $('cancion').focus({ preventScroll: true });
+      pantallaEncendida();
+    }
   };
 
   // Datos en el servidor (/api/canciones); si no responde, la copia incluida (canciones.js).
@@ -574,5 +603,5 @@
   }
   // Barra de abajo: Canciones es la pantalla principal; tocarla lleva al principio de la lista.
   $('nav-canciones').addEventListener('click', () => window.scrollTo(0, 0));
-  cargar();
+  cargar().then(() => { for (const f of app.alCargar || []) try { f(); } catch (e) { /* nada */ } });
 })();
