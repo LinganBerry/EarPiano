@@ -938,3 +938,65 @@ button.peligro { color: var(--peligro); border-color: var(--peligro); background
 #practica .rd .rd-grande { display: block; width: 100%; min-height: 52px; }
 #practica .rd .rd-oir { display: block; width: 100%; min-height: 48px; border-color: var(--accent); color: var(--accent); font-weight: 600; }
 
+/* ===== Menos bajar: pantallas más compactas ===== */
+.panel-linea { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; padding: .55rem .75rem; margin: .5rem 0; }
+.panel-linea .tono { height: 2.7rem; min-width: 3rem; padding: 0 .7rem; font-size: 1.35rem; }
+.panel-linea .paso button { min-width: 48px; min-height: 44px; font-size: 1.45rem; }
+.panel-linea .panel-info { font-size: .82rem; color: var(--muted); }
+.panel-linea .mini { margin-left: auto; }
+.panel .redondo { width: 48px; height: 48px; }
+.panel-linea .bpm { flex-direction: column; align-items: center; gap: 0; min-width: 3.2rem; }
+.panel-linea .bpm strong { min-width: 0; font-size: 1.55rem; text-align: center; }
+.panel-linea .bpm small { font-size: .62rem; letter-spacing: .1em; }
+.artista-fila { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; margin: .1rem 0 .6rem; }
+.artista-fila .a { margin: 0; }
+.ref-enlace { display: inline-flex; align-items: center; min-height: 34px; padding: 0 .8rem; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; font-weight: 600; text-decoration: none; color: var(--accent); }
+details.rel { margin: .6rem 0; border: 1px solid var(--line); border-radius: 18px; background: var(--fila); }
+details.rel > summary { display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: 0 .9rem; list-style: none; cursor: pointer; font-size: .92rem; font-weight: 600; }
+details.rel > summary::-webkit-details-marker { display: none; }
+details.rel > summary::after { content: "›"; margin-left: auto; font-size: 1.4rem; line-height: 1; transition: transform .2s; }
+details.rel[open] > summary::after { transform: rotate(90deg); }
+.rel-n { min-width: 1.5rem; padding: 0 .4rem; border-radius: 999px; background: var(--line); font-size: .78rem; text-align: center; line-height: 1.5rem; }
+details.rel > :not(summary) { margin-left: .9rem; margin-right: .9rem; }
+details.rel[open] { padding-bottom: .6rem; }
+
+#practica .pr-grupo { margin: 1rem 0 .25rem; font-size: 1.05rem; }
+#practica #pr-hoy .pr-grupo { margin-top: .1rem; }
+#practica .pr-diaria-acc p { margin: .45rem 0; }
+#practica #pr-estado { margin: .4rem 0 0; font-size: .78rem; }
+#practica .pr-filas .pr-fila { display: flex; align-items: center; gap: .6rem; min-height: 60px; padding: .5rem .2rem; cursor: pointer; }
+#practica .pr-fila-txt { flex: 1; min-width: 0; }
+#practica .pr-fila-txt b { display: block; font-size: 1rem; }
+#practica .pr-fila-txt .a { display: block; margin: 0; overflow: hidden; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
+#practica .pr-ir { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; font-size: 1.5rem; line-height: 1; background: var(--fila2); color: var(--ink); box-shadow: none; }
+
+#teoria .tg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+#teoria .tg::-webkit-scrollbar { display: none; }
+#teoria .tg button { flex: none; }
+#teoria .parte h3 { margin: .7rem 0 .35rem; }
+#teoria .parte h3:first-child { margin-top: .1rem; }
+#practica .pr-botones { display: flex; gap: .5rem; }
+#practica .pr-botones .primario { flex: 1; }
+#practica .pr-filas .pr-fila .pr-ir { flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; font-size: 1.5rem; line-height: 1; background: var(--fila2); color: var(--ink); box-shadow: none; }
+#teoria .teo-doble { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; }
+#teoria .teo-doble::-webkit-scrollbar { display: none; }
+#teoria .teo-doble .tg { flex: none; overflow: visible; }
+#teoria .chips { gap: .3rem; }
+#teoria .chips .chip { min-width: 0; padding: .35rem .5rem; }
+#teoria .chips .chip b { font-size: .95rem; }
+
+/* ===== Tema noche refinado: el mismo carácter del modo claro (títulos con serifa, superficies con relieve, un solo acento más suave) =====
+   Para volver al neón de antes basta con borrar este bloque. */
+:root[data-tema=escenario] {
+  --tit: var(--serif);
+  --accent: #b9aeff; --sobre-accent: #15123a;
+  --boton: linear-gradient(135deg, #a99dff, #cdc4ff);
+  --glow: 0 4px 14px rgba(150, 130, 255, .22);
+  --line: rgba(255, 255, 255, .14); --fila: rgba(255, 255, 255, .07); --fila2: rgba(255, 255, 255, .11);
+  --sombra: 0 6px 18px rgba(0, 0, 0, .3);
+  --fondo: radial-gradient(75% 45% at 92% -4%, rgba(255, 61, 129, .20), transparent 70%), radial-gradient(70% 42% at -6% 104%, rgba(120, 100, 255, .24), transparent 70%), linear-gradient(180deg, #08061c, #0b0924 60%, #120a2e);
+}
+:root[data-tema=escenario] .parte, :root[data-tema=escenario] .panel, :root[data-tema=escenario] details.rel { box-shadow: var(--sombra), inset 0 1px 0 rgba(255, 255, 255, .06); }
+#practica .pr-botones .primario { flex: 1 1 auto; white-space: nowrap; }
+#practica .pr-botones button:not(.primario) { flex: none; }
+

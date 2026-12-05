@@ -123,7 +123,7 @@
   // Fila de TimerPiano: lo practicado hoy allí (si ya llegó alguna sesión) o lo que se sugiere al abrirlo.
   function textoTimer() {
     const T = window.RepertorioTimer, r = T.resumenActual();
-    return r.registros ? `Bloques con micro-pausas. Hoy: ${T.minutos(r.hoy)} min.` : 'Bloques con micro-pausas. Te propone solfeo y oído, 5 min cada uno.';
+    return r.registros ? `Micro-pausas. Hoy: ${T.minutos(r.hoy)} min.` : 'Micro-pausas: solfeo y oído, 5 min.';
   }
   let temasAbiertos = false;
   function pintarInicio() {
@@ -149,8 +149,8 @@
     };
     pass.addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
     const conPase = !!token();
-    const estado = el('div', { className: 'parte' },
-      el('p', { className: 'pr-datos' }, el('b', {}, 'Hoy: '), hoyN + ' preguntas · ', hoyMinTimer + ' min de piano · ', el('b', {}, 'Racha: '), racha + (racha === 1 ? ' día' : ' días')),
+    const estado = el('div', { className: 'parte', id: 'pr-diaria' },
+      el('p', { className: 'pr-datos' }, el('b', {}, 'Hoy: '), hoyN + ' preguntas · ', hoyMinTimer + ' min · ', el('b', {}, 'Racha: '), racha + (racha === 1 ? ' día' : ' días')),
       puntosSemana(lista),
       sinPracticarHoy && el('p', { className: 'aviso-a' }, 'Aún no practicas hoy.'),
       el('p', { className: 'a', id: 'pr-estado', 'aria-live': 'polite' }, textoEstado()),
@@ -175,19 +175,19 @@
             window.Lecciones && window.Lecciones.dePorTema(id) ? [' ', el('button', { type: 'button', className: 'b-leccion', onclick: () => pintarLeccion(id) }, '📖 Lección')] : null));
       })));
     // Una fila compacta: título, una línea y un botón. Los retos y las herramientas viven en una sola tarjeta cada grupo.
-    const fila = (id, titulo, linea, textoBtn, idBtn, fn) => el('div', { className: 'pr-fila', id },
+    const fila = (id, titulo, linea, textoBtn, idBtn, fn) => el('div', { className: 'pr-fila', id, onclick: e => { if (!e.target.closest('button')) fn(); } },
       el('div', { className: 'pr-fila-txt' }, el('b', {}, titulo), el('span', { className: 'a' }, linea)),
-      el('button', { type: 'button', className: 'primario', id: idBtn, onclick: fn }, textoBtn));
+      el('button', { type: 'button', className: 'pr-ir', id: idBtn, 'aria-label': textoBtn + ' ' + titulo, onclick: fn }, '›'));
     const filasRetos = [
-      window.Reconocer && window.Reconocer.abrir ? fila('pr-reconocer', 'Reconocer acordes', 'Ves el acorde en el piano (con inversiones) y dices cuál es.', 'Abrir', 'pr-reconocer-ir', pintarReconocer) : null,
-      window.Ritmo && window.Ritmo.abrir ? fila('pr-ritmo', 'Dictado rítmico', 'Escuchas un ritmo y lo escribes en una cuadrícula. Con sonido.', 'Abrir', 'pr-ritmo-ir', pintarRitmo) : null,
+      window.Reconocer && window.Reconocer.abrir ? fila('pr-reconocer', 'Reconocer acordes', 'Ves el acorde y dices cuál es.', 'Abrir', 'pr-reconocer-ir', pintarReconocer) : null,
+      window.Ritmo && window.Ritmo.abrir ? fila('pr-ritmo', 'Dictado rítmico', 'Escuchas y eliges el ritmo escrito.', 'Abrir', 'pr-ritmo-ir', pintarRitmo) : null,
       window.Progresiones && window.Progresiones.abrir ? fila('pr-progs', 'Progresiones', 'De tus canciones, en números romanos.', 'Abrir', 'pr-progs-ir', pintarProgresiones) : null,
-      window.Escalas && window.Escalas.abrir ? fila('pr-escalas', 'Escalas y modos', 'Una escala o un modo en una tónica al azar.', 'Abrir', 'pr-escalas-ir', pintarEscalas) : null
+      window.Escalas && window.Escalas.abrir ? fila('pr-escalas', 'Escalas y modos', 'Una escala al azar en una tónica.', 'Abrir', 'pr-escalas-ir', pintarEscalas) : null
     ].filter(Boolean);
     const prep = window.Preparar && window.Preparar.tarjeta ? window.Preparar.tarjeta() : null;
     const filasHerr = [
-      window.Digitacion && window.Digitacion.abrir ? fila('pr-dig', 'Digitación de escalas', 'Los dedos de cada mano en las 24 escalas, nota por nota.', 'Abrir', 'pr-dig-ir', pintarDigitacion) : null,
-      window.Rearmonizar && window.Rearmonizar.abrir ? fila('pr-rearm', 'Rearmonizar', 'Ideas para adornar tus canciones, por niveles.', 'Abrir', 'pr-rearm-ir', pintarRearmonizar) : null,
+      window.Digitacion && window.Digitacion.abrir ? fila('pr-dig', 'Digitación de escalas', 'Los dedos de cada mano, nota por nota.', 'Abrir', 'pr-dig-ir', pintarDigitacion) : null,
+      window.Rearmonizar && window.Rearmonizar.abrir ? fila('pr-rearm', 'Rearmonizar', 'Ideas para adornar tus canciones.', 'Abrir', 'pr-rearm-ir', pintarRearmonizar) : null,
       window.RepertorioTimer ? fila('pr-timer', 'TimerPiano', textoTimer(), 'Abrir', 'pr-timer-ir', () => window.RepertorioTimer.abrir()) : null,
       prep
     ].filter(Boolean);
@@ -196,13 +196,14 @@
     temas.addEventListener('toggle', () => { temasAbiertos = temas.open; });
     const grupo = (titulo, id, filas, nota) => filas.length ? el('section', { id }, el('h2', { className: 'pr-grupo' }, titulo),
       nota ? el('p', { className: 'a' }, nota) : null, el('div', { className: 'parte pr-filas' }, ...filas)) : null;
-    const diaria = el('div', { className: 'parte', id: 'pr-diaria' }, el('h3', {}, 'Sesión diaria'),
-      el('p', {}, 'Mezcla de todos los temas, ' + CFG.minutos + ' minutos. Sale más lo que menos dominas.'),
-      el('p', {}, el('button', { type: 'button', className: 'primario', id: 'pr-diaria-ir', onclick: () => empezarDiaria() }, 'Empezar sesión diaria · ' + CFG.minutos + ' min'), ' ',
+    const diaria = el('div', { className: 'pr-diaria-acc' },
+      el('p', { className: 'a' }, 'Sesión diaria: mezcla de todos los temas, ' + CFG.minutos + ' min. Sale más lo que menos dominas.'),
+      el('p', { className: 'pr-botones' }, el('button', { type: 'button', className: 'primario', id: 'pr-diaria-ir', onclick: () => empezarDiaria() }, 'Sesión diaria · ' + CFG.minutos + ' min'), ' ',
         el('button', { type: 'button', id: 'pr-stats-ir', onclick: () => pintarEstadisticas() }, 'Estadísticas')));
+    estado.insertBefore(diaria, estado.querySelector('#pr-estado'));   // Hoy y Sesión diaria en una sola tarjeta
     caja.replaceChildren(barra(el('button', { type: 'button', title: 'Volver (Esc)', onclick: () => history.back() }, '← Volver'), 'Practicar'),
-      el('div', { className: 'ccuerpo' }, el('section', { id: 'pr-hoy' }, el('h2', { className: 'pr-grupo' }, 'Hoy'), estado, diaria, repaso),
-        grupo('Retos', 'pr-g-retos', filasRetos, 'Tócalos en tu piano y compruébalos.'), grupo('Herramientas', 'pr-g-herr', filasHerr),
+      el('div', { className: 'ccuerpo' }, el('section', { id: 'pr-hoy' }, el('h2', { className: 'pr-grupo' }, 'Hoy'), estado, repaso),
+        grupo('Retos', 'pr-g-retos', filasRetos), grupo('Herramientas', 'pr-g-herr', filasHerr),
         temas));
     caja.scrollTop = yVuelta;
   }

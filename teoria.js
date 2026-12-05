@@ -164,8 +164,8 @@
   const sonar = (etiqueta, midis, junto) => el('button', { type: 'button', onclick: () => escuchar(midis, junto) }, etiqueta);
 
   // --- piezas de interfaz ---
-  const grupo = (opciones, activo, alElegir) =>
-    el('div', { className: 'tg' }, ...opciones.map(([v, texto]) =>
+  const grupo = (opciones, activo, alElegir, etiqueta) =>
+    el('div', { className: 'tg', ...(etiqueta ? { rol: 'group', 'aria-label': etiqueta } : {}) }, ...opciones.map(([v, texto]) =>
       el('button', { type: 'button', 'aria-pressed': String(v === activo), onclick: () => alElegir(v) }, texto)));
   function selector(etiqueta, opciones, valor, alElegir) {
     const hay = opciones.some(([v]) => v === valor);   // si el valor actual no está en la lista, que no quede en blanco
@@ -193,12 +193,10 @@
     const modoES = MODOS.find(m => m[0] === est.modo);
     const titulo = est.otra ? `${tonica} ${otraES[1].toLowerCase()}` : `${tonica} ${modoES[1].toLowerCase()}`;
     const controles = [
-      el('p', { className: 'a' }, 'Tónica'),
-      grupo(TONICAS.map(t => [t, t]), tonicaMarcada(), v => { est.tonica = v; dibujar(); }),
-      el('p', { className: 'a' }, 'Modo'),
-      grupo(MODOS.map(m => [m[0], m[1]]), est.otra ? '' : est.modo, v => { est.modo = v; est.otra = ''; dibujar(); }),
-      el('p', { className: 'a' }, 'Otras escalas'),
-      grupo(OTRAS, est.otra, v => { est.otra = v; dibujar(); })
+      grupo(TONICAS.map(t => [t, t]), tonicaMarcada(), v => { est.tonica = v; dibujar(); }, 'Tónica'),
+      el('div', { className: 'teo-doble' },   // modos y otras escalas en una sola fila deslizable
+        grupo(MODOS.map(m => [m[0], m[1]]), est.otra ? '' : est.modo, v => { est.modo = v; est.otra = ''; dibujar(); }, 'Modo'),
+        grupo(OTRAS, est.otra, v => { est.otra = v; dibujar(); }, 'Otras escalas'))
     ];
     if (sc.empty) return { controles, detalles: [el('p', { className: 'vacio' }, 'No se pudo calcular esa escala.')] };
     const grados = sc.intervals.map(grado), detalles = [];
@@ -207,7 +205,7 @@
     detalles.push(fichas(sc.notes, grados), nota('Fórmula: ' + grados.join(' ')));
     if (sc.intervals.length === 7) {
       const dif = grados.filter(g => /^[♭♯]/.test(g));
-      detalles.push(nota(dif.length ? 'Diferencia con la mayor: ' + dif.join(' · ') : 'Es igual a la escala mayor.'));
+      if (dif.length || est.otra || !(modoES && modoES[2] === 'mayor')) detalles.push(nota(dif.length ? 'Diferencia con la mayor: ' + dif.join(' · ') : 'Es igual a la escala mayor.'));   // en Jónico ya se dijo arriba
     }
     if (!est.otra) {
       const tri = Mode.triads(est.modo, tonica).map(limpiarSimbolo);
@@ -217,8 +215,7 @@
         const menor = q === 'Minor' || q === 'Diminished';
         return (p ? signo(alteracion(p)) : '') + (menor ? base.toLowerCase() : base) + (q === 'Diminished' ? '°' : q === 'Augmented' ? '+' : '');
       });
-      detalles.push(el('div', { className: 'parte' }, el('h3', {}, 'Tríadas del modo'), fichas(tri, rom)));
-      detalles.push(el('div', { className: 'parte' }, el('h3', {}, 'Séptimas del modo'), fichas(sep, rom)));
+      detalles.push(el('div', { className: 'parte' }, el('h3', {}, 'Tríadas del modo'), fichas(tri, rom), el('h3', {}, 'Séptimas del modo'), fichas(sep, rom)));
       detalles.push(nota('Números romanos respecto a la escala mayor de la misma tónica (♭ y ♯ indican grados alterados).'));
     }
     return { titulo, notas: sc.notes, raiz: sc.notes[0], botones: [sonar('▶ Escala', alturas(sc.notes, true), false)], controles, detalles };
