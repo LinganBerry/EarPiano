@@ -117,17 +117,63 @@
       if (!mejor || total > mejor.total + 1e-9 || (total > mejor.total - 1e-9 && pc === elegido.pc && menor === elegido.menor)) mejor = { pc, menor, b, total };
     }
     const bemoles = cs.filter(c => c.alt < 0).length, sostenidos = cs.filter(c => c.alt > 0).length;
-    const nombre = (pc, menor) => (pc === 1 && sostenidos > bemoles ? 'C#' + (menor ? 'm' : '') : (menor ? NOM_m : NOM_M)[pc]);
+    // Tonos con dos grafías (C#m/Dbm, D#m/Ebm, G#m/Abm, A#m/Bbm, C#/Db, F#/Gb): se elige la que usan los acordes; si empatan, la de siempre (Db, Eb, Ab, Bb, F#; C#m, Ebm, G#m, Bbm).
+    const DOBLES = { M: { 1: ['Db', 'C#'], 6: ['F#', 'Gb'] }, m: { 1: ['C#m', 'Dbm'], 3: ['Ebm', 'D#m'], 8: ['G#m', 'Abm'], 10: ['Bbm', 'A#m'] } };
+    const nombre = (pc, menor) => { const d = DOBLES[menor ? 'm' : 'M'][pc]; return d ? (sostenidos > bemoles ? (d[0].includes('#') ? d[0] : d[1]) : bemoles > sostenidos ? (d[0].includes('b') ? d[0] : d[1]) : d[0]) : (menor ? NOM_m : NOM_M)[pc]; };
     if (mejor.b - s0 >= 0.2 && (mejor.pc !== elegido.pc || mejor.menor !== elegido.menor))
       return { tono: nombre(mejor.pc, mejor.menor), motivo: 'tono', encajan: Math.round(mejor.b * cs.length), total: cs.length };
     // Mismo tono, escrito con la otra grafía (Do♯ y Re♭ suenan igual): se sugiere la que usan los acordes.
-    if (elegido.pc === 1 && (sostenidos !== bemoles)) {
-      const quiere = nombre(1, elegido.menor);
+    const par = DOBLES[elegido.menor ? 'm' : 'M'][elegido.pc];
+    if (par && sostenidos !== bemoles) {
+      const quiere = par.find(x => x.includes(sostenidos > bemoles ? '#' : 'b'));
       const escrito = cancion.tono.replace('♯', '#').replace('♭', 'b');
-      if (quiere !== escrito && (sostenidos > bemoles) === quiere.includes('#')) return { tono: quiere, motivo: 'grafia', encajan: cs.length, total: cs.length };
+      if (quiere && quiere !== escrito && par.includes(escrito)) return { tono: quiere, motivo: 'grafia', encajan: cs.length, total: cs.length };
     }
     return null;
   }
 
-  raiz.Analisis = { sugerirTono, ficha, fichasDeParte, firmaDe, periodo, minRot, relacion, relacionadas };
+  // ---------- grafía: A♯ o B♭ ----------
+  // Por nombre de nota, igual que los números romanos: en B mayor, A# es el 7.º grado (sin alterar) y Bb sería un "♭I" raro; en G mayor, Bb es el ♭III de siempre.
+  // Se prefiere la grafía que da el número romano menos alterado. Solo cambia la grafía, nunca el sonido.
+  const OTRA = { 1: ['C#', 'Db'], 3: ['D#', 'Eb'], 6: ['F#', 'Gb'], 8: ['G#', 'Ab'], 10: ['A#', 'Bb'] };
+  const HABITUALES = new Set(['♭II', '♭III', '♭VI', '♭VII', '♯IV', '♯VII']);
+  const ROM7 = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+  function costoGrafia(n, tono) {
+    const g = R.grado(n, tono);
+    return !g.alt ? 0 : (HABITUALES.has(g.alt + ROM7[g.d]) ? 1 : 2);
+  }
+  function raizMejor(raizTxt, tono) {
+    const n = R.nota(raizTxt);
+    if (!n || n.largo !== raizTxt.length || Math.abs(n.alt) !== 1) return raizTxt;
+    const par = OTRA[R.clase(n)]; if (!par) return raizTxt;
+    const otra = n.alt > 0 ? par[1] : par[0];
+    return costoGrafia(R.nota(otra), tono) < costoGrafia(n, tono) ? otra : raizTxt;
+  }
+  function arreglaAcorde(a, tonoTxt) {
+    const n0 = R.nota(tonoTxt);
+    if (!n0 || !ACORDE_VALIDO.test(a)) return a;
+    const tono = { nota: n0, menor: tonoTxt.slice(n0.largo).startsWith('m') };
+    const m = /^([A-G][#♯b♭]?)(.*?)(?:\/([A-G][#♯b♭]?))?$/.exec(a);
+    if (!m) return a;
+    return raizMejor(m[1], tono) + m[2] + (m[3] ? '/' + raizMejor(m[3], tono) : '');
+  }
+  // Recorre las partes ("Nombre (tono): acordes // pista", letra con >) y la letra con [acordes]; devuelve los textos corregidos y los cambios.
+  function revisarGrafias({ tono, partesTexto = '', letra = '' }) {
+    const cambios = new Map();
+    const fija = (tk, t) => { if (!t) return tk; const nuevo = arreglaAcorde(tk, t); if (nuevo !== tk) cambios.set(tk + '→' + nuevo, { de: tk, a: nuevo }); return nuevo; };
+    const prog = (txt, t) => txt.replace(/[^\s|]+/g, tok => tok.split(/-(?=[A-G])/).map(x => fija(x, t)).join('-'));
+    const partes = String(partesTexto).split('\n').map(linea => {
+      const l = linea.trim();
+      if (!l || l[0] === '>') return linea;
+      const [cuerpo, ...resto] = linea.split('//');
+      const i = cuerpo.indexOf(':'); if (i < 0) return linea;
+      const mt = /\(([A-G][#b♯♭]?m?)\)\s*$/.exec(cuerpo.slice(0, i));
+      const t = mt ? mt[1] : tono;
+      return [cuerpo.slice(0, i + 1) + prog(cuerpo.slice(i + 1), t), ...resto].join('//');
+    }).join('\n');
+    const letraNueva = String(letra).replace(/\[([^\[\]\n]{1,24})\]/g, (m, c) => '[' + (ACORDE_VALIDO.test(c.trim()) ? fija(c.trim(), tono) : c) + ']');
+    return { partesTexto: partes, letra: letraNueva, cambios: [...cambios.values()] };
+  }
+
+  raiz.Analisis = { revisarGrafias, sugerirTono, ficha, fichasDeParte, firmaDe, periodo, minRot, relacion, relacionadas };
 })(typeof window !== 'undefined' ? window : globalThis);

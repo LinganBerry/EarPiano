@@ -67,3 +67,18 @@ test('tonalidad: los acordes de la letra cuentan, y las etiquetas como [Coro] no
   assert.equal(A.sugerirTono(conLetra('G', '[Intro]\n[Verso]\n[Estribillo]\n[Coro]\n[G]a [D]b [Em]c [C]d')), null, 'etiquetas fuera, acordes bien');
   assert.equal(A.sugerirTono(conLetra('D', '[Coro]\n[Verso]\n[Puente]\n[Bridge]')), null, 'sin acordes no opina');
 });
+
+test('grafía: en cada tono se escribe A# o Bb según el número romano menos alterado (caso real: A# y Bb mezclados en B/G#m)', () => {
+  const g = (tono, partesTexto, letra = '') => A.revisarGrafias({ tono, partesTexto, letra });
+  const r = g('B', 'Coro/Verso: D#m C# B-G#m A#\nPuente: B C# G#m B Bb');
+  assert.deepEqual(r.cambios, [{ de: 'Bb', a: 'A#' }]);
+  assert.equal(r.partesTexto, 'Coro/Verso: D#m C# B-G#m A#\nPuente: B C# G#m B A#');
+  assert.deepEqual(g('G#m', 'Puente: Bb').cambios, [{ de: 'Bb', a: 'A#' }]);
+  assert.deepEqual(g('G', 'Verso: G Bb C D').cambios, [], 'Bb en Sol es el ♭III: está bien');
+  assert.deepEqual(g('Bb', 'Verso: Bb Eb F').cambios, []);
+  assert.deepEqual(g('Eb', 'Verso: Eb G# Bb').cambios, [{ de: 'G#', a: 'Ab' }]);
+  assert.equal(g('B', 'Verso: Bbm7/Db // pista Bb').partesTexto, 'Verso: A#m7/C# // pista Bb', 'cambia raíz y bajo, no la pista');
+  assert.equal(g('G', 'Coro (B): Bb C#', '').partesTexto, 'Coro (B): A# C#', 'una parte con tono propio se revisa con su tono');
+  assert.equal(g('B', 'Verso: B', '[Coro]\n[Bb]hola [G#m]sol').letra, '[Coro]\n[A#]hola [G#m]sol', 'también en la letra; [Coro] no es acorde');
+  assert.equal(g('', 'Verso: Bb').cambios.length, 0, 'sin tono no opina');
+});

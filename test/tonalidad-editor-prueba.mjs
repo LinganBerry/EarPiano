@@ -40,3 +40,14 @@ test('acordes solo en la letra ([Am]...): también se revisan', async () => {
   const r = await guardar({ tono: 'D', partes: 'Intro: N.C.', letra: '[Coro]\n[Eb]Cuando salga el [Bb]sol\n[Cm]y la noche [Ab]cante', acepta: true });
   assert.equal(r.preguntas.length, 1); assert.equal(r.guardada.tono, 'Eb');
 });
+
+test('el caso real: la canción es D#m (G#m, A#...) y está con Bb mezclado: sugiere D#m y deja todo con A#', async () => {
+  const r = await guardar({ tono: 'B', partes: 'Coro/Verso: D#m C# B-G#m A#\nPuente: B C# G#m B Bb', acepta: true });
+  assert.equal(r.guardada.tono, 'D#m');
+  assert.equal(r.guardada.partes[1].prog, 'B C# G#m B A#');
+  assert.ok(r.preguntas.some(t => /Bb\s+→\s+A#/.test(t)), r.preguntas.join(' | '));
+});
+test('el tono G#m ya se puede elegir y se guarda tal cual', async () => {
+  const r = await guardar({ tono: 'G#m', partes: 'Verso: G#m E B F#', acepta: true });
+  assert.equal(r.guardada.tono, 'G#m'); assert.equal(r.preguntas.length, 0, r.preguntas.join('|'));
+});

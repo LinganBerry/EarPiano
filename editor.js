@@ -9,8 +9,9 @@
   const { el, norm } = app;
   const $ = id => document.getElementById(id);
   const CAMPOS = ['titulo', 'artista', 'tono', 'nota', 'enlace', 'letra'];
-  const TONOS = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
-    .flatMap(t => [t, t + 'm']);
+  // Mayores y menores con las dos grafías que se usan (G#m y Abm, D#m y Ebm...): antes faltaban G#m, D#m y A#m y se escogía otro tono por no encontrarlo.
+  const TONOS = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
+    .concat(['Cm', 'C#m', 'Dbm', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Abm', 'Am', 'A#m', 'Bbm', 'Bm']);
   // Mismos límites que lib/limpiar.js (el servidor corta lo que pase de aquí; test/probar.mjs comprueba que coinciden).
   const LIM = { titulo: 200, artista: 200, nota: 300, enlace: 300, partes: 30, nombre: 60, prog: 500, pista: 200, letra: 1500, letraCancion: 12000 };
   const lista = () => app.data.canciones;
@@ -184,6 +185,8 @@
 
   function mostrarRevision() {
     const { errores, avisos } = revisar($('f-partes').value);
+    const gr = window.Analisis && $('f-tono') && $('f-tono').value ? window.Analisis.revisarGrafias({ tono: $('f-tono').value, partesTexto: $('f-partes').value, letra: $('f-letra') ? $('f-letra').value : '' }).cambios : [];
+    if (gr.length) avisos.push('en ' + $('f-tono').value + ' se escribe ' + gr.map(c => c.a + ' (no ' + c.de + ')').join(', ') + '. Al guardar te lo corrijo.');
     $('avisos').replaceChildren(
       ...errores.map(t => el('li', { className: 'aviso-e' }, 'Error: ' + t)),
       ...avisos.map(t => el('li', { className: 'aviso-a' }, 'Aviso: ' + t)));
@@ -195,14 +198,14 @@
     const id = c.id || nuevoId();   // un id fijo por canción: si reintentas guardar, nunca se duplica
     const campo = (etiqueta, ctl) => el('label', { className: 'campo' }, el('span', {}, etiqueta), ctl);
     const f = (k, props = {}) => el('input', { id: 'f-' + k, value: c[k] || '', maxLength: LIM[k], ...props });
-    const tono = el('select', { id: 'f-tono' }, el('option', { value: '' }, 'Elige el tono'), ...TONOS.map(t => el('option', { value: t }, t)));
+    const tono = el('select', { id: 'f-tono', onchange: () => mostrarRevision() }, el('option', { value: '' }, 'Elige el tono'), ...TONOS.map(t => el('option', { value: t }, t)));
     tono.value = c.tono || '';
     const partes = el('textarea', {
       id: 'f-partes', rows: 8, value: partesATexto(c.partes), oninput: mostrarRevision, 'aria-describedby': 'avisos',
       placeholder: 'Intro: G D | Em C\nVerso: G D | Em C // una línea que te ubique\n> letra del verso, una línea por renglón\nCoro (D): D G | Bm A'
     });
     const contarLetra = () => { const n = $('f-letra').value.length; $('f-letra-n').textContent = n + ' / ' + LIM.letraCancion + ' caracteres'; };
-    const letra = el('textarea', { id: 'f-letra', rows: 10, value: c.letra || '', maxLength: LIM.letraCancion, oninput: contarLetra, placeholder: '[Coro]\n[Am]Cuando salga el [F]sol\n[C]y la noche [G]cante' });
+    const letra = el('textarea', { id: 'f-letra', rows: 10, value: c.letra || '', maxLength: LIM.letraCancion, oninput: () => { contarLetra(); mostrarRevision(); }, placeholder: '[Coro]\n[Am]Cuando salga el [F]sol\n[C]y la noche [G]cante' });
     const botonGuardar = el('button', { type: 'button', className: 'primario' }, 'Guardar');
     const guardarForm = async () => {
       const v = k => $('f-' + k).value.trim();
@@ -213,10 +216,17 @@
         : mostrarRevision().length ? ['f-partes', 'Corrige los errores marcados en las partes.'] : null;
       if (mal) { $('f-msg').textContent = mal[1]; { const d = $(mal[0]).closest('details'); if (d) d.open = true; } $(mal[0]).focus(); return; }
       const sug = window.Analisis && window.Analisis.sugerirTono(n);
+      let tonoRechazado = false;   // si no aceptas el tono sugerido, la grafía no se revisa (dependería de un tono que tú dices que es otro)
       if (sug && sug.tono !== n.tono) {
         const razon = sug.motivo === 'grafia' ? `Los acordes están escritos con ${sug.tono.includes('#') ? 'sostenidos' : 'bemoles'}, así que el tono se escribe ${sug.tono}.`
           : `${sug.encajan} de ${sug.total} acordes encajan en ${sug.tono}.`;
-        if (confirm(`¿El tono es ${sug.tono} y no ${n.tono}?\n\n${razon}\n\nAceptar = usar ${sug.tono}. Cancelar = dejar ${n.tono}.`)) { n.tono = sug.tono; $('f-tono').value = sug.tono; }
+        if (confirm(`¿El tono es ${sug.tono} y no ${n.tono}?\n\n${razon}\n\nAceptar = usar ${sug.tono}. Cancelar = dejar ${n.tono}.`)) { n.tono = sug.tono; $('f-tono').value = sug.tono; } else tonoRechazado = true;
+      }
+      // Grafía: A# y Bb suenan igual, pero en cada tono solo una está bien escrita. Se avisa antes de guardar y se corrige si aceptas.
+      const gr = !tonoRechazado && window.Analisis && window.Analisis.revisarGrafias({ tono: n.tono, partesTexto: $('f-partes').value, letra: $('f-letra').value });
+      if (gr && gr.cambios.length && confirm(`En ${n.tono} estos acordes se escriben distinto:\n\n${gr.cambios.map(c => c.de + '  →  ' + c.a).join('\n')}\n\nAceptar = corregirlos. Cancelar = dejarlos así.`)) {
+        $('f-partes').value = gr.partesTexto; $('f-letra').value = gr.letra;
+        n.partes = textoAPartes(gr.partesTexto); n.letra = gr.letra.trim(); mostrarRevision();
       }
       const repetida = lista().some(x => x.id !== c.id && norm(x.titulo) === norm(n.titulo) && norm(x.artista) === norm(n.artista));
       if (repetida && !confirm('Ya existe una canción igual. ¿Guardarla de todos modos?')) return;
