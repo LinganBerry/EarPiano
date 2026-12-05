@@ -81,5 +81,48 @@
     return out.sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'igual' ? -1 : 1) || b.coincidencias.length - a.coincidencias.length || esc(a.c.titulo).localeCompare(esc(b.c.titulo), 'es'));
   }
 
-  raiz.Analisis = { ficha, fichasDeParte, firmaDe, periodo, minRot, relacion, relacionadas };
+  // ---------- tonalidad: ¿los acordes caben en el tono escrito? ----------
+  // Cuenta cuántos acordes son de la escala de cada tono (mayor o menor, con la V mayor de la armónica). Si el tono escrito encaja
+  // bastante peor que otro, lo sugiere; si empatan (relativo mayor/menor) no dice nada. Solo mira partes sin tono propio.
+  const TRIADAS = {
+    M: [[0, 'M'], [2, 'm'], [4, 'm'], [5, 'M'], [7, 'M'], [9, 'm'], [11, 'd']],
+    m: [[0, 'm'], [2, 'd'], [3, 'M'], [5, 'm'], [7, 'm'], [7, 'M'], [8, 'M'], [10, 'M'], [11, 'd']]
+  };
+  const NOM_M = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const NOM_m = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'Abm', 'Am', 'Bbm', 'Bm'];
+  function acordeBasico(a) {
+    const n = R.nota(String(a).split('/')[0]); if (!n) return null;
+    const q = String(a).split('/')[0].slice(n.largo);
+    const cal = /^(dim|o|°|m7b5|m7♭5|min7b5|ø)/.test(q) ? 'd' : /^(sus)/.test(q) ? '*' : /^(min|m|-)(?!aj)/.test(q) ? 'm' : 'M';
+    return { pc: R.clase(n), cal, alt: n.alt };
+  }
+  const encaja = (c, pc, menor) => TRIADAS[menor ? 'm' : 'M'].some(([g, q]) => (pc + g) % 12 === c.pc && (c.cal === '*' || q === c.cal));
+  function sugerirTono(cancion) {
+    if (!cancion || !cancion.tono || !Array.isArray(cancion.partes)) return null;
+    const n0 = R.nota(cancion.tono); if (!n0) return null;
+    const elegido = { pc: R.clase(n0), menor: cancion.tono.slice(n0.largo).startsWith('m') };
+    const cs = cancion.partes.filter(p => p && p.prog && !p.tono).flatMap(p => R.compases(p.prog).flat()).map(acordeBasico).filter(Boolean);
+    if (cs.length < 4) return null;
+    const base = (pc, menor) => cs.filter(c => encaja(c, pc, menor)).length / cs.length;
+    const tonica = (c, pc, menor) => c && c.pc === pc && (c.cal === '*' || c.cal === (menor ? 'm' : 'M')) ? 0.05 : 0;
+    const s0 = base(elegido.pc, elegido.menor);
+    let mejor = null;
+    for (const menor of [false, true]) for (let pc = 0; pc < 12; pc++) {
+      const b = base(pc, menor), total = b + tonica(cs[0], pc, menor) + tonica(cs[cs.length - 1], pc, menor);
+      if (!mejor || total > mejor.total + 1e-9 || (total > mejor.total - 1e-9 && pc === elegido.pc && menor === elegido.menor)) mejor = { pc, menor, b, total };
+    }
+    const bemoles = cs.filter(c => c.alt < 0).length, sostenidos = cs.filter(c => c.alt > 0).length;
+    const nombre = (pc, menor) => (pc === 1 && sostenidos > bemoles ? 'C#' + (menor ? 'm' : '') : (menor ? NOM_m : NOM_M)[pc]);
+    if (mejor.b - s0 >= 0.25 && (mejor.pc !== elegido.pc || mejor.menor !== elegido.menor))
+      return { tono: nombre(mejor.pc, mejor.menor), motivo: 'tono', encajan: Math.round(mejor.b * cs.length), total: cs.length };
+    // Mismo tono, escrito con la otra grafía (Do♯ y Re♭ suenan igual): se sugiere la que usan los acordes.
+    if (elegido.pc === 1 && (sostenidos !== bemoles)) {
+      const quiere = nombre(1, elegido.menor);
+      const escrito = cancion.tono.replace('♯', '#').replace('♭', 'b');
+      if (quiere !== escrito && (sostenidos > bemoles) === quiere.includes('#')) return { tono: quiere, motivo: 'grafia', encajan: cs.length, total: cs.length };
+    }
+    return null;
+  }
+
+  raiz.Analisis = { sugerirTono, ficha, fichasDeParte, firmaDe, periodo, minRot, relacion, relacionadas };
 })(typeof window !== 'undefined' ? window : globalThis);

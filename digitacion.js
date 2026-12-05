@@ -59,7 +59,12 @@
     if (dir === 'ida') return [...sube, ...sube.slice(0, -1).reverse()];
     return sube;
   }
-  const api = { MODOS, NOMBRES, DEDOS, esNegra, nombre, escala, aviso, camino };
+  /** Reto: una escala al azar (tipo, tónica y mano). Sale el nombre y los dedos quedan tapados hasta que los pidas. `rnd` se puede inyectar para probarlo. */
+  function retoAzar(rnd = Math.random) {
+    const modos = Object.keys(MODOS);
+    return { modo: modos[Math.floor(rnd() * modos.length)], pc: Math.floor(rnd() * 12), mano: rnd() < 0.5 ? 'd' : 'i' };
+  }
+  const api = { MODOS, NOMBRES, DEDOS, esNegra, nombre, escala, aviso, camino, retoAzar };
   raiz.Digitacion = api;
   if (typeof document === 'undefined' || !raiz.RepertorioLocal) return;
 
@@ -72,14 +77,14 @@
   };
   const { leer, guardar } = raiz.RepertorioLocal, PREF = 'repertorio-digitacion-pref';
   const PREF0 = { modo: 'mayor', pc: 0, mano: 'ambas', octavas: 1, dir: 'ida', bpm: 60 };
-  let caja = null, volverFn = null, pref = { ...PREF0 }, paso = 0, reloj = null, vista = 'menu';
+  let caja = null, volverFn = null, pref = { ...PREF0 }, paso = 0, reloj = null, vista = 'menu', reto = null;   // reto: null o { oculto }
 
   const tonos = () => { const h = pref.mano !== 'i' ? escala(pref.modo, pref.pc, 'd', pref.octavas) : [], l = pref.mano !== 'd' ? escala(pref.modo, pref.pc, 'i', pref.octavas) : []; return { d: h, i: l }; };
   const largo = () => (pref.octavas === 2 ? 15 : 8);
   const ruta = () => camino(largo(), pref.dir);
 
   /** Teclado SVG con el número de dedo sobre cada nota. Tiene el rango de las notas que se tocan. */
-  function teclado(notas, activo) {
+  function teclado(notas, activo, sinDedos) {
     const todas = [...notas.d, ...notas.i].map(x => x.midi);
     let ini = Math.min(...todas), fin = Math.max(...todas);
     while (esNegra(ini)) ini--; while (esNegra(fin)) fin++;
@@ -96,8 +101,7 @@
       const y = esNegra(midi) ? yN : yB;
       s += '<g class="' + cls + (act.has(midi) ? ' act' : '') + '"><circle cx="' + X.get(midi) + '" cy="' + y + '" r="10"/><text x="' + X.get(midi) + '" y="' + (y + 4.5) + '" text-anchor="middle">' + dedo + '</text></g>';
     });
-    pon(notas.d, 'dg-d', dos ? 112 : 128, dos ? 38 : 76);
-    pon(notas.i, 'dg-i', dos ? 142 : 128, dos ? 68 : 76);
+    if (!sinDedos) { pon(notas.d, 'dg-d', dos ? 112 : 128, dos ? 38 : 76); pon(notas.i, 'dg-i', dos ? 142 : 128, dos ? 68 : 76); }
     blancas.forEach(m => { if (m % 12 === 0) s += '<text class="dg-et" x="' + X.get(m) + '" y="' + (H + 14) + '" text-anchor="middle">Do' + (Math.floor(m / 12) - 1) + '</text>'; });
     return s + '</svg>';
   }
@@ -121,8 +125,14 @@
     siguiente();
   }
   const ir = d => { parar(); paso = Math.max(0, Math.min(ruta().length - 1, paso + d)); pintar(); sonarPaso(); };
-  const cambiar = c => { parar(); Object.assign(pref, c); if (pref.octavas === 2 && pref.mano === 'ambas') pref.mano = 'd'; paso = 0; guardar(PREF, pref); pintar(); };
+  const cambiar = c => { parar(); reto = null; Object.assign(pref, c); if (pref.octavas === 2 && pref.mano === 'ambas') pref.mano = 'd'; paso = 0; guardar(PREF, pref); pintar(); };
 
+  function nuevoReto() {
+    parar();
+    const r = retoAzar();
+    Object.assign(pref, { modo: r.modo, pc: r.pc, mano: r.mano, octavas: 1 });
+    reto = { oculto: true }; paso = 0; guardar(PREF, pref); pintar();
+  }
   function pintar() {
     vista = 'menu';
     const n = tonos(), r = ruta(), idx = r[Math.min(paso, r.length - 1)], hay = !!reloj;
@@ -136,6 +146,10 @@
     const caja2 = el('div', { className: 'ccuerpo dg', 'data-digitacion': '1' },
       el('h2', {}, 'Digitación de escalas'),
       el('p', { className: 'a' }, 'Los dedos van sobre cada nota: 1 es el pulgar y 5 el meñique.'),
+      reto && reto.oculto ? el('div', { className: 'parte dg-reto', id: 'dg-reto' }, el('h3', {}, 'Reto: ' + nombre(pref.modo, pref.pc) + ' ' + MODOS[pref.modo].nombre.toLowerCase() + ', mano ' + (pref.mano === 'd' ? 'derecha' : 'izquierda')),
+        el('p', { className: 'a' }, 'Tócala en tu piano con los dedos que recuerdes y luego míralos.'),
+        el('button', { type: 'button', className: 'primario', id: 'dg-ver', onclick: () => { reto.oculto = false; pintar(); } }, 'Ver los dedos'))
+        : el('p', {}, el('button', { type: 'button', id: 'dg-reto-ir', onclick: nuevoReto }, '🎲 Reto al azar')),
       el('div', { className: 'parte' }, el('h3', {}, 'Tonalidad'),
         el('div', { className: 'dg-tonos', rol: 'group', 'aria-label': 'Tonalidad' }, ...NOMBRES[MODOS[pref.modo].familia].map((t, pc) =>
           el('button', { type: 'button', 'data-pc': String(pc), 'aria-pressed': String(pref.pc === pc), onclick: () => cambiar({ pc }) }, t))),
@@ -146,7 +160,7 @@
         pref.octavas === 2 ? el('p', { className: 'a' }, 'Con dos octavas se toca una mano a la vez.') : null),
       el('div', { className: 'dg-tec', id: 'dg-tec' }),
       el('div', { className: 'dg-leyenda' }, n.d.length ? el('span', {}, el('i', { className: 'pt d' }), 'Derecha') : null, n.i.length ? el('span', {}, el('i', { className: 'pt i' }), 'Izquierda') : null),
-      filaDedos('Derecha', n.d, 'd'), filaDedos('Izquierda', n.i, 'i'),
+      reto && reto.oculto ? null : filaDedos('Derecha', n.d, 'd'), reto && reto.oculto ? null : filaDedos('Izquierda', n.i, 'i'),
       el('div', { className: 'dg-aviso', 'aria-live': 'polite', id: 'dg-aviso' }, el('b', {}, 'Paso ' + (paso + 1) + ' de ' + r.length + (hay ? ' · sonando' : '')),
         avisos.length ? avisos.map(a => el('span', {}, ' ' + (n.d.length && n.i.length ? a.t + ': ' : '') + a.txt)) : null),
       el('div', { className: 'dg-mandos' },
@@ -159,14 +173,14 @@
             el('button', { type: 'button', id: 'dg-menos', 'aria-label': 'Más lento', onclick: () => cambiar({ bpm: Math.max(30, pref.bpm - 5) }) }, '−'),
             el('span', { className: 'dg-bpm', id: 'dg-bpm' }, String(pref.bpm)),
             el('button', { type: 'button', id: 'dg-mas', 'aria-label': 'Más rápido', onclick: () => cambiar({ bpm: Math.min(160, pref.bpm + 5) }) }, '+')))));
-    caja2.querySelector('#dg-tec').innerHTML = teclado(n, activo);
+    caja2.querySelector('#dg-tec').innerHTML = teclado(n, activo, !!(reto && reto.oculto));
     const barra = el('div', { className: 'cbarra' }, el('button', { type: 'button', title: 'Volver a Practicar', onclick: () => { parar(); vista = 'fuera'; volverFn(); } }, '← Practicar'), el('span', { className: 'ctitulo visto' }, 'Digitación'));
     const y = caja.scrollTop;
     caja.replaceChildren(barra, caja2); caja.scrollTop = y;
   }
 
   api.abrir = (cajaPracticar, volver) => {
-    caja = cajaPracticar; volverFn = volver; paso = 0; reloj = null;
+    caja = cajaPracticar; volverFn = volver; paso = 0; reloj = null; reto = null;
     const g = leer(PREF) || {};
     pref = { ...PREF0, ...(typeof g === 'object' && !Array.isArray(g) ? g : {}) };
     if (!MODOS[pref.modo]) pref.modo = 'mayor';

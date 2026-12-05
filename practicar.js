@@ -182,11 +182,9 @@
       window.Ritmo && window.Ritmo.abrir ? fila('pr-ritmo', 'Dictado rítmico', 'Escuchas y eliges el ritmo escrito.', 'Abrir', 'pr-ritmo-ir', pintarRitmo) : null,
       window.Progresiones && window.Progresiones.abrir ? fila('pr-progs', 'Progresiones', 'De tus canciones, en números romanos.', 'Abrir', 'pr-progs-ir', pintarProgresiones) : null
     ].filter(Boolean);
-    const prep = window.Preparar && window.Preparar.tarjeta ? window.Preparar.tarjeta() : null;
     const filasHerr = [
       window.Digitacion && window.Digitacion.abrir ? fila('pr-dig', 'Digitación de escalas', 'Los dedos de cada mano, nota por nota.', 'Abrir', 'pr-dig-ir', pintarDigitacion) : null,
-      window.Rearmonizar && window.Rearmonizar.abrir ? fila('pr-rearm', 'Rearmonizar', 'Ideas para adornar tus canciones.', 'Abrir', 'pr-rearm-ir', pintarRearmonizar) : null,
-      prep
+      window.Rearmonizar && window.Rearmonizar.abrir ? fila('pr-rearm', 'Rearmonizar', 'Ideas para adornar tus canciones.', 'Abrir', 'pr-rearm-ir', pintarRearmonizar) : null
     ].filter(Boolean);
     // Los temas sueltos (lectura, oído, armaduras) van plegados: la sesión diaria ya los mezcla. Se recuerda si los dejaste abiertos.
     const temas = el('details', { className: 'pr-temas', id: 'pr-g-temas', open: temasAbiertos }, el('summary', {}, 'Ejercicios por tema'), ...tarjetas);

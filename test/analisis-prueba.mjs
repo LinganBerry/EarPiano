@@ -46,3 +46,17 @@ test('relación: el ciclo solo vale de 4 a 8 acordes (I–IV–V no es «lo mism
   assert.equal(A.relacion(['I', 'V', 'vi', 'IV'], ['I', 'V', 'vi', 'IV']), 'igual');
   assert.equal(A.relacion(['I', 'V'], ['I', 'V']), null);
 });
+
+test('tonalidad: sugiere otro tono solo si los acordes encajan claramente peor; relativos y grafía', () => {
+  const S = c => A.sugerirTono(c);
+  assert.equal(S(C('Bien', 'G', ['A', 'G D Em C | G D Em C'])), null);
+  assert.equal(S(C('Relativo (Em)', 'Em', ['A', 'G D Em C'])), null, 'Em y G comparten acordes: no se opina');
+  assert.equal(S(C('Mal tono', 'D', ['A', 'Eb Bb Cm Ab | Eb Bb Cm Ab'])).tono, 'Eb');
+  assert.equal(S(C('Sostenido de más', 'F#', ['A', 'F C Dm Bb'])).tono, 'F');
+  assert.equal(S(C('Menor por mayor', 'C', ['A', 'Am G F E | Am G F E'])).tono, 'Am');
+  assert.equal(S(C('Do# con bemoles', 'C#', ['A', 'Db Gb Ab Db | Db Gb Ab Db'])).tono, 'Db');
+  assert.equal(S(C('Reb con sostenidos', 'Db', ['A', 'C# F# G# C#'])).tono, 'C#');
+  assert.equal(S(C('Muy corta', 'D', ['A', 'Eb Bb'])), null);
+  assert.equal(S(C('Parte con tono propio', 'D', ['A', 'Eb Bb Cm Ab', 'F'])), null, 'las partes con tono propio no cuentan');
+  assert.equal(S(null), null);
+});

@@ -77,4 +77,15 @@
     return el('div', { className: 'pr-fila', id: 'pr-preparar' },
       el('div', { className: 'pr-fila-txt' }, el('b', {}, 'Preparar sin internet'), el('span', { className: 'a' }, 'Una vez con señal: guarda el piano y todo lo de la página.'), estado), boton);
   };
+
+  // Va en la pantalla principal, debajo de la lista (para cualquiera, sin entrar a Practicar).
+  const pie = document.getElementById('pie');
+  if (pie && pie.parentNode && !document.getElementById('sin-internet')) {
+    const caja = document.createElement('section');
+    caja.id = 'sin-internet';
+    caja.className = 'parte pr-filas';
+    caja.append(api.tarjeta());
+    const hr = pie.previousElementSibling;
+    pie.parentNode.insertBefore(caja, hr && hr.tagName === 'HR' ? hr : pie);
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

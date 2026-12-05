@@ -212,6 +212,12 @@
         : n.enlace && !/^https?:\/\/\S+$/i.test(n.enlace) ? ['f-enlace', 'El link debe empezar con http:// o https://']
         : mostrarRevision().length ? ['f-partes', 'Corrige los errores marcados en las partes.'] : null;
       if (mal) { $('f-msg').textContent = mal[1]; { const d = $(mal[0]).closest('details'); if (d) d.open = true; } $(mal[0]).focus(); return; }
+      const sug = window.Analisis && window.Analisis.sugerirTono(n);
+      if (sug && sug.tono !== n.tono) {
+        const razon = sug.motivo === 'grafia' ? `Los acordes están escritos con ${sug.tono.includes('#') ? 'sostenidos' : 'bemoles'}, así que el tono se escribe ${sug.tono}.`
+          : `${sug.encajan} de ${sug.total} acordes encajan en ${sug.tono}.`;
+        if (confirm(`¿El tono es ${sug.tono} y no ${n.tono}?\n\n${razon}\n\nAceptar = usar ${sug.tono}. Cancelar = dejar ${n.tono}.`)) { n.tono = sug.tono; $('f-tono').value = sug.tono; }
+      }
       const repetida = lista().some(x => x.id !== c.id && norm(x.titulo) === norm(n.titulo) && norm(x.artista) === norm(n.artista));
       if (repetida && !confirm('Ya existe una canción igual. ¿Guardarla de todos modos?')) return;
       botonGuardar.disabled = true;

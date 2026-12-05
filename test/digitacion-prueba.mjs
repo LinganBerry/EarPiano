@@ -72,3 +72,12 @@ test('camino: subir, bajar o subir y bajar sin repetir la nota de arriba', () =>
   assert.deepEqual(Array.from(D.camino(4, 'sube')), [0, 1, 2, 3]); assert.deepEqual(Array.from(D.camino(4, 'baja')), [3, 2, 1, 0]);
   assert.deepEqual(Array.from(D.camino(4, 'ida')), [0, 1, 2, 3, 2, 1, 0]); assert.equal(D.camino(15, 'ida').length, 29);
 });
+
+test('reto al azar: siempre una escala y una mano que existen', () => {
+  for (let i = 0; i < 200; i++) {
+    const r = D.retoAzar();
+    assert.ok(D.MODOS[r.modo]); assert.ok(Number.isInteger(r.pc) && r.pc >= 0 && r.pc < 12); assert.ok(r.mano === 'd' || r.mano === 'i');
+    assert.ok(D.escala(r.modo, r.pc, r.mano, 1).length === 8);
+  }
+  assert.deepEqual(D.retoAzar(() => 0), { modo: 'mayor', pc: 0, mano: 'd' });
+});
