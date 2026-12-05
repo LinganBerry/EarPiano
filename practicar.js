@@ -179,16 +179,13 @@
       el('div', { className: 'pr-fila-txt' }, el('b', {}, titulo), el('span', { className: 'a' }, linea)),
       el('button', { type: 'button', className: 'pr-ir', id: idBtn, 'aria-label': textoBtn + ' ' + titulo, onclick: fn }, '›'));
     const filasRetos = [
-      window.Reconocer && window.Reconocer.abrir ? fila('pr-reconocer', 'Reconocer acordes', 'Ves el acorde y dices cuál es.', 'Abrir', 'pr-reconocer-ir', pintarReconocer) : null,
       window.Ritmo && window.Ritmo.abrir ? fila('pr-ritmo', 'Dictado rítmico', 'Escuchas y eliges el ritmo escrito.', 'Abrir', 'pr-ritmo-ir', pintarRitmo) : null,
-      window.Progresiones && window.Progresiones.abrir ? fila('pr-progs', 'Progresiones', 'De tus canciones, en números romanos.', 'Abrir', 'pr-progs-ir', pintarProgresiones) : null,
-      window.Escalas && window.Escalas.abrir ? fila('pr-escalas', 'Escalas y modos', 'Una escala al azar en una tónica.', 'Abrir', 'pr-escalas-ir', pintarEscalas) : null
+      window.Progresiones && window.Progresiones.abrir ? fila('pr-progs', 'Progresiones', 'De tus canciones, en números romanos.', 'Abrir', 'pr-progs-ir', pintarProgresiones) : null
     ].filter(Boolean);
     const prep = window.Preparar && window.Preparar.tarjeta ? window.Preparar.tarjeta() : null;
     const filasHerr = [
       window.Digitacion && window.Digitacion.abrir ? fila('pr-dig', 'Digitación de escalas', 'Los dedos de cada mano, nota por nota.', 'Abrir', 'pr-dig-ir', pintarDigitacion) : null,
       window.Rearmonizar && window.Rearmonizar.abrir ? fila('pr-rearm', 'Rearmonizar', 'Ideas para adornar tus canciones.', 'Abrir', 'pr-rearm-ir', pintarRearmonizar) : null,
-      window.RepertorioTimer ? fila('pr-timer', 'TimerPiano', textoTimer(), 'Abrir', 'pr-timer-ir', () => window.RepertorioTimer.abrir()) : null,
       prep
     ].filter(Boolean);
     // Los temas sueltos (lectura, oído, armaduras) van plegados: la sesión diaria ya los mezcla. Se recuerda si los dejaste abiertos.
