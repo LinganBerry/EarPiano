@@ -90,6 +90,8 @@
   };
   const NOM_M = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
   const NOM_m = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'Abm', 'Am', 'Bbm', 'Bm'];
+  // Un nombre de acorde de verdad (así "[Coro]" o "Intro" de la letra no cuentan como acordes).
+  const ACORDE_VALIDO = /^[A-G][#♯b♭]?(?:maj|min|dim|aug|sus|add|alt|M|m|o|ø|°|\+|-|\d|[#♯b♭]|[(),])*(?:\/[A-G][#♯b♭]?)?$/;
   function acordeBasico(a) {
     const n = R.nota(String(a).split('/')[0]); if (!n) return null;
     const q = String(a).split('/')[0].slice(n.largo);
@@ -101,7 +103,10 @@
     if (!cancion || !cancion.tono || !Array.isArray(cancion.partes)) return null;
     const n0 = R.nota(cancion.tono); if (!n0) return null;
     const elegido = { pc: R.clase(n0), menor: cancion.tono.slice(n0.largo).startsWith('m') };
-    const cs = cancion.partes.filter(p => p && p.prog && !p.tono).flatMap(p => R.compases(p.prog).flat()).map(acordeBasico).filter(Boolean);
+    // Acordes de las partes sin tono propio; si ahí hay pocos (o ninguno), los de la letra con acordes entre corchetes ([Am]Cuando salga…).
+    const validos = ts => ts.filter(t => ACORDE_VALIDO.test(t)).map(acordeBasico).filter(Boolean);
+    let cs = validos(cancion.partes.filter(p => p && p.prog && !p.tono).flatMap(p => R.compases(p.prog).flat()));
+    if (cs.length < 4 && typeof cancion.letra === 'string') cs = validos([...cancion.letra.matchAll(/\[([^\[\]\n]{1,24})\]/g)].map(m => m[1].trim()));
     if (cs.length < 4) return null;
     const base = (pc, menor) => cs.filter(c => encaja(c, pc, menor)).length / cs.length;
     const tonica = (c, pc, menor) => c && c.pc === pc && (c.cal === '*' || c.cal === (menor ? 'm' : 'M')) ? 0.05 : 0;
@@ -113,7 +118,7 @@
     }
     const bemoles = cs.filter(c => c.alt < 0).length, sostenidos = cs.filter(c => c.alt > 0).length;
     const nombre = (pc, menor) => (pc === 1 && sostenidos > bemoles ? 'C#' + (menor ? 'm' : '') : (menor ? NOM_m : NOM_M)[pc]);
-    if (mejor.b - s0 >= 0.25 && (mejor.pc !== elegido.pc || mejor.menor !== elegido.menor))
+    if (mejor.b - s0 >= 0.2 && (mejor.pc !== elegido.pc || mejor.menor !== elegido.menor))
       return { tono: nombre(mejor.pc, mejor.menor), motivo: 'tono', encajan: Math.round(mejor.b * cs.length), total: cs.length };
     // Mismo tono, escrito con la otra grafía (Do♯ y Re♭ suenan igual): se sugiere la que usan los acordes.
     if (elegido.pc === 1 && (sostenidos !== bemoles)) {

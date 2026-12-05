@@ -60,3 +60,10 @@ test('tonalidad: sugiere otro tono solo si los acordes encajan claramente peor; 
   assert.equal(S(C('Parte con tono propio', 'D', ['A', 'Eb Bb Cm Ab', 'F'])), null, 'las partes con tono propio no cuentan');
   assert.equal(S(null), null);
 });
+
+test('tonalidad: los acordes de la letra cuentan, y las etiquetas como [Coro] no son acordes', () => {
+  const conLetra = (tono, letra) => ({ titulo: 'L', tono, partes: [], letra });
+  assert.equal(A.sugerirTono(conLetra('D', '[Coro]\n[Eb]Cuando [Bb]sol\n[Cm]y la [Ab]noche')).tono, 'Eb');
+  assert.equal(A.sugerirTono(conLetra('G', '[Intro]\n[Verso]\n[Estribillo]\n[Coro]\n[G]a [D]b [Em]c [C]d')), null, 'etiquetas fuera, acordes bien');
+  assert.equal(A.sugerirTono(conLetra('D', '[Coro]\n[Verso]\n[Puente]\n[Bridge]')), null, 'sin acordes no opina');
+});
