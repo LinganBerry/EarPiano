@@ -202,7 +202,7 @@
     const grados = sc.intervals.map(grado), detalles = [];
     if (cambio) detalles.push(nota('Se escribe ' + bonitoNombre(tonica) + ' y no ' + bonitoNombre(est.tonica) + ' porque así la escala lleva menos alteraciones.'));
     if (!est.otra && modoES[2]) detalles.push(nota('Es la escala ' + modoES[2] + '.'));
-    detalles.push(fichas(sc.notes, grados), nota('Fórmula: ' + grados.join(' ')));
+    detalles.push(fichas(sc.notes, grados));   // los grados ya salen bajo cada nota: no se repiten en una línea de "Fórmula"
     if (sc.intervals.length === 7) {
       const dif = grados.filter(g => /^[♭♯]/.test(g));
       if (dif.length || est.otra || !(modoES && modoES[2] === 'mayor')) detalles.push(nota(dif.length ? 'Diferencia con la mayor: ' + dif.join(' · ') : 'Es igual a la escala mayor.'));   // en Jónico ya se dijo arriba
@@ -215,8 +215,7 @@
         const menor = q === 'Minor' || q === 'Diminished';
         return (p ? signo(alteracion(p)) : '') + (menor ? base.toLowerCase() : base) + (q === 'Diminished' ? '°' : q === 'Augmented' ? '+' : '');
       });
-      detalles.push(el('div', { className: 'parte' }, el('h3', {}, 'Tríadas del modo'), fichas(tri, rom), el('h3', {}, 'Séptimas del modo'), fichas(sep, rom)));
-      detalles.push(nota('Números romanos respecto a la escala mayor de la misma tónica (♭ y ♯ indican grados alterados).'));
+      detalles.push(el('div', { className: 'parte' }, el('h3', { title: 'Números romanos respecto a la escala mayor de la misma tónica (♭ y ♯ = grados alterados)' }, 'Tríadas del modo'), fichas(tri, rom), el('h3', {}, 'Séptimas del modo'), fichas(sep, rom)));
     }
     return { titulo, notas: sc.notes, raiz: sc.notes[0], botones: [sonar('▶ Escala', alturas(sc.notes, true), false)], controles, detalles };
   }
@@ -240,7 +239,7 @@
     detalles.push(nota(curado ? curado[1] : (ch.name || ch.aliases.join(' · '))));
     const otros = ch.aliases.filter(a => a !== est.tipo).map(a => est.tonica + a);
     if (otros.length) detalles.push(nota('También se escribe: ' + otros.slice(0, 6).join(', ')));
-    detalles.push(fichas(ch.notes, grados), nota('Fórmula: ' + grados.join(' ') + ' (' + ch.intervals.map(nombreIntervalo).join(', ') + ')'));
+    detalles.push(fichas(ch.notes, grados), nota('Intervalos: ' + ch.intervals.map(nombreIntervalo).join(', ')));
     const alt = alturas(ch.notes, false);
     return { titulo: sim, notas: ch.notes, raiz: ch.notes[0], botones: [sonar('▶ Acorde', alt, true), sonar('▶ Arpegio', alt, false)], controles, detalles };
   }
